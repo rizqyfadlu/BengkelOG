@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\OwnerController;
+use App\Models\ExecutiveBroadcast;
 
 // Halaman Utama Publik
 Route::get('/', function () {
@@ -31,6 +32,17 @@ Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('
 // Rute Terproteksi (Wajib Login)
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    // API Ringan Cek Status Broadcast Real-Time (Tanpa Refresh)
+    Route::get('/api/broadcast-status', function () {
+        $bc = ExecutiveBroadcast::where('is_active', true)->latest()->first();
+        return response()->json([
+            'active' => (bool) $bc,
+            'id' => $bc?->id,
+            'title' => $bc?->title,
+            'message' => $bc?->message,
+        ]);
+    })->name('api.broadcast.status');
 
     // Dashboard User (Garasi & Jadwal Servis)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -63,5 +75,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/broadcast/stop', [OwnerController::class, 'stopBroadcast'])->name('broadcast.stop');
         Route::post('/users/{user}/role', [OwnerController::class, 'updateRole'])->name('users.role');
         Route::delete('/users/{user}', [OwnerController::class, 'destroyUser'])->name('users.destroy');
+        Route::delete('/audit-logs/{auditLog}', [OwnerController::class, 'destroyAuditLog'])->name('audit-logs.destroy');
+        Route::delete('/audit-logs', [OwnerController::class, 'clearAuditLogs'])->name('audit-logs.clear');
     });
 });

@@ -13,7 +13,7 @@
             </div>
             <span class="mt-4 inline-block rounded bg-amber-soft px-2 py-0.5 font-mono text-[11px] font-bold text-amber-dark">EXECUTIVE SECURITY GATE</span>
             <h1 class="mt-2 text-xl font-bold tracking-tight text-ink">Masukkan PIN Owner</h1>
-            <p class="mt-1 text-xs text-muted">Verifikasi PIN 6 digit khusus pemilik untuk mengakses kendali penuh Bengkel OG.</p>
+            <p class="mt-1 text-xs text-muted">Verifikasi PIN khusus pemilik untuk mengakses kendali penuh Bengkel OG.</p>
 
             @if($errors->any())
                 <div class="mt-4 rounded-lg border border-danger-line bg-danger-soft p-2.5 text-xs font-medium text-danger">
@@ -24,13 +24,12 @@
             <form method="POST" action="{{ route('owner.verify-pin') }}" class="mt-5 space-y-4">
                 @csrf
                 <input type="password" name="pin" maxlength="6" inputmode="numeric" autofocus required
-                    placeholder="••••••"
+                    placeholder="••••"
                     class="w-full rounded-xl border border-line-strong bg-sunken px-4 py-3 text-center font-mono text-2xl font-bold tracking-[0.5em] outline-none focus:border-amber focus:bg-paper">
                 <button type="submit" class="w-full rounded-xl bg-ink py-3 text-sm font-semibold text-white transition-colors hover:bg-ink-2">
                     Buka Ruang Owner
                 </button>
             </form>
-            <p class="mt-4 text-[11px] text-muted">PIN bawaan awal: <span class="font-mono font-semibold text-ink">123456</span> (dapat diubah setelah masuk).</p>
         </div>
     </div>
 @else
@@ -97,13 +96,13 @@
 
                 <!-- Ubah PIN Keamanan Owner -->
                 <div class="mt-5 border-t border-line pt-4">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-ink-2">Ubah PIN Keamanan Owner (6 Digit)</h3>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-ink-2">Ubah PIN Keamanan Owner (4-6 Digit)</h3>
                     @if($errors->has('new_pin'))
                         <p class="mt-1 text-xs text-danger">{{ $errors->first('new_pin') }}</p>
                     @endif
                     <form method="POST" action="{{ route('owner.update-pin') }}" class="mt-2.5 flex flex-wrap items-center gap-2">
                         @csrf
-                        <input type="password" name="new_pin" maxlength="6" inputmode="numeric" placeholder="PIN Baru (6 angka)" required
+                        <input type="password" name="new_pin" maxlength="6" inputmode="numeric" placeholder="PIN Baru" required
                             class="w-36 rounded-lg border border-line-strong px-3 py-1.5 font-mono text-xs outline-none focus:border-amber">
                         <input type="password" name="new_pin_confirmation" maxlength="6" inputmode="numeric" placeholder="Ulangi PIN" required
                             class="w-36 rounded-lg border border-line-strong px-3 py-1.5 font-mono text-xs outline-none focus:border-amber">
@@ -212,33 +211,58 @@
             </section>
         </div>
 
-        <!-- Audit Log Aktivitas Sistem -->
+        <!-- Audit Log Aktivitas Sistem (Hapus Satuan & Hapus Semua Khusus Owner) -->
         <section class="overflow-hidden rounded-xl border border-line bg-paper">
-            <div class="border-b border-line px-4 py-3.5 md:px-5">
-                <h2 class="font-semibold">Live Audit Log Aktivitas Pengelola</h2>
-                <p class="text-xs text-muted">Rekam jejak otomatis setiap perubahan data master oleh Admin maupun Owner.</p>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 md:px-5">
+                <div>
+                    <h2 class="font-semibold">Live Audit Log Aktivitas Pengelola</h2>
+                    <p class="text-xs text-muted">Rekam jejak otomatis setiap perubahan data master oleh Admin maupun Owner.</p>
+                </div>
+                @if($auditLogs->count() > 0)
+                    <form method="POST" action="{{ route('owner.audit-logs.clear') }}" onsubmit="return confirm('Hapus SEMUA riwayat Audit Log secara permanen?');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="rounded-lg border border-danger-line bg-danger-soft px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger hover:text-white">
+                            Hapus Semua Log
+                        </button>
+                    </form>
+                @endif
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[600px] text-sm">
+                <table class="w-full min-w-[650px] text-sm">
                     <thead>
                         <tr class="border-b border-line bg-sunken text-left text-xs font-medium text-muted">
                             <th class="px-4 py-2.5 md:px-5">Waktu</th>
                             <th class="px-3 py-2.5">Pengelola</th>
                             <th class="px-3 py-2.5">Aktivitas</th>
                             <th class="px-3 py-2.5">Target</th>
-                            <th class="px-4 py-2.5 text-right md:px-5">IP Address</th>
+                            <th class="px-3 py-2.5 text-right">IP Address</th>
+                            <th class="px-4 py-2.5 text-right md:px-5">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-line">
-                        @foreach($auditLogs as $log)
+                        @forelse($auditLogs as $log)
                         <tr>
                             <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted md:px-5">{{ $log->created_at->format('d M Y H:i') }}</td>
                             <td class="px-3 py-3 font-medium">{{ $log->user->name ?? 'System' }}</td>
                             <td class="px-3 py-3 text-ink-2">{{ $log->action }}</td>
                             <td class="px-3 py-3 font-mono text-xs text-muted">{{ $log->target }}</td>
-                            <td class="px-4 py-3 text-right font-mono text-xs text-muted md:px-5">{{ $log->ip_address }}</td>
+                            <td class="px-3 py-3 text-right font-mono text-xs text-muted">{{ $log->ip_address }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right md:px-5">
+                                <form method="POST" action="{{ route('owner.audit-logs.destroy', $log) }}" onsubmit="return confirm('Hapus catatan log ini?');" class="inline">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="rounded border border-line-strong bg-canvas px-2 py-1 text-xs font-medium text-ink-2 hover:border-danger-line hover:bg-danger-soft hover:text-danger">
+                                        Hapus
+                                    </button>
+                                </form>
+                            </td>
                         </tr>
-                        @endforeach
+                        @empty
+                        <tr>
+                            <td colspan="6" class="px-5 py-6 text-center text-xs text-muted">Belum ada catatan aktivitas pada Audit Log.</td>
+                        </tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>

@@ -12,5 +12,5 @@ return [
     ],
 
     // PIN default saat akun Owner pertama kali dibuat (nanti bisa diubah di Panel Owner)
-    'default_owner_pin' => '112233',
+    'default_owner_pin' => '1144',
 ];

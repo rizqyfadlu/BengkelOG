@@ -9,19 +9,24 @@
 
 <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
 
-    <!-- Executive Broadcast dari Owner (jika aktif) -->
-    @if($broadcast)
-    <div id="broadcastAlert" class="flex flex-col gap-3 rounded-xl border border-amber/40 bg-amber-wash p-4 md:flex-row md:items-center md:justify-between">
-        <div>
+    <!-- Executive Broadcast dari Owner (Real-Time Auto Hide + Bisa Ditutup Per User) -->
+    <div id="broadcastAlert" data-broadcast-id="{{ $broadcast?->id ?? '' }}"
+        class="{{ $broadcast ? '' : 'hidden' }} flex flex-col gap-3 rounded-xl border border-amber/40 bg-amber-wash p-4 md:flex-row md:items-center md:justify-between">
+        <div class="min-w-0 flex-1">
             <p class="font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-dark">PENGUMUMAN RESMI BENGKEL OG</p>
-            <p class="mt-0.5 text-sm font-semibold text-ink">{{ $broadcast->title }}</p>
-            <p class="text-sm text-ink-2">{{ $broadcast->message }}</p>
+            <p id="broadcastTitle" class="mt-0.5 text-sm font-semibold text-ink">{{ $broadcast?->title }}</p>
+            <p id="broadcastMessage" class="text-sm text-ink-2">{{ $broadcast?->message }}</p>
         </div>
-        <button onclick="triggerVibrate('broadcastAlert')" class="shrink-0 rounded-lg border border-amber/40 bg-paper px-3 py-1.5 text-xs font-medium text-amber-dark hover:bg-amber-soft">
-            Tes Getar Pengumuman
-        </button>
+        <div class="flex shrink-0 items-center gap-2">
+            <button type="button" onclick="triggerVibrate('broadcastAlert')" class="rounded-lg border border-amber/40 bg-paper px-3 py-1.5 text-xs font-medium text-amber-dark hover:bg-amber-soft">
+                Tes Getar
+            </button>
+            <button type="button" onclick="dismissBroadcast()" title="Tutup pengumuman di perangkat ini"
+                class="rounded-lg border border-line-strong bg-paper px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-canvas hover:text-ink">
+                Tutup ×
+            </button>
+        </div>
     </div>
-    @endif
 
     <!-- Header Garasi + Switcher Kendaraan + Tombol SOS Mogok -->
     <div class="flex flex-wrap items-end justify-between gap-3">
@@ -281,39 +286,39 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-[580px] text-sm">
-    <thead>
-        <tr class="border-b border-line bg-sunken text-left text-xs font-medium text-muted">
-            <th class="px-4 py-2.5 md:px-5">Tanggal</th>
-            <th class="px-3 py-2.5">Jenis BBM</th>
-            <th class="px-3 py-2.5 text-right">Liter</th>
-            <th class="px-3 py-2.5 text-right">Odometer</th>
-            <th class="px-3 py-2.5 text-right">Total Bayar</th>
-            <th class="px-4 py-2.5 text-right md:px-5">Aksi</th>
-        </tr>
-    </thead>
-    <tbody class="divide-y divide-line">
-        @forelse($activeVehicle->fuelLogs->sortByDesc('fill_date') as $fuel)
-        <tr>
-            <td class="whitespace-nowrap px-4 py-3 text-muted md:px-5">{{ \Carbon\Carbon::parse($fuel->fill_date)->format('d M Y') }}</td>
-            <td class="px-3 py-3 font-medium">{{ $fuel->fuel_type }}</td>
-            <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono">{{ number_format($fuel->liters, 2, ',', '.') }} L</td>
-            <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono text-ink-2">{{ number_format($fuel->odometer, 0, ',', '.') }} km</td>
-            <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono font-medium">Rp {{ number_format($fuel->total_price, 0, ',', '.') }}</td>
-            <td class="whitespace-nowrap px-4 py-3 text-right md:px-5">
-                <form method="POST" action="{{ route('fuel.destroy', $fuel) }}" onsubmit="return confirm('Hapus catatan pengisian BBM ini?');" class="inline">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="rounded-md border border-danger-line bg-danger-soft px-2.5 py-1 text-xs font-medium text-danger transition-colors hover:bg-danger hover:text-white">
-                        Hapus
-                    </button>
-                </form>
-            </td>
-        </tr>
-        @empty
-        <tr><td colspan="6" class="px-5 py-6 text-center text-xs text-muted">Belum ada catatan pengisian BBM. Klik "+ Catat Isi BBM" untuk mulai memantau konsumsi bensin.</td></tr>
-        @endforelse
-    </tbody>
-</table>
+                        <thead>
+                            <tr class="border-b border-line bg-sunken text-left text-xs font-medium text-muted">
+                                <th class="px-4 py-2.5 md:px-5">Tanggal</th>
+                                <th class="px-3 py-2.5">Jenis BBM</th>
+                                <th class="px-3 py-2.5 text-right">Liter</th>
+                                <th class="px-3 py-2.5 text-right">Odometer</th>
+                                <th class="px-3 py-2.5 text-right">Total Bayar</th>
+                                <th class="px-4 py-2.5 text-right md:px-5">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-line">
+                            @forelse($activeVehicle->fuelLogs->sortByDesc('fill_date') as $fuel)
+                            <tr>
+                                <td class="whitespace-nowrap px-4 py-3 text-muted md:px-5">{{ \Carbon\Carbon::parse($fuel->fill_date)->format('d M Y') }}</td>
+                                <td class="px-3 py-3 font-medium">{{ $fuel->fuel_type }}</td>
+                                <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono">{{ number_format($fuel->liters, 2, ',', '.') }} L</td>
+                                <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono text-ink-2">{{ number_format($fuel->odometer, 0, ',', '.') }} km</td>
+                                <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono font-medium">Rp {{ number_format($fuel->total_price, 0, ',', '.') }}</td>
+                                <td class="whitespace-nowrap px-4 py-3 text-right md:px-5">
+                                    <form method="POST" action="{{ route('fuel.destroy', $fuel) }}" onsubmit="return confirm('Hapus catatan pengisian BBM ini?');" class="inline">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="rounded-md border border-danger-line bg-danger-soft px-2.5 py-1 text-xs font-medium text-danger transition-colors hover:bg-danger hover:text-white">
+                                            Hapus
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            @empty
+                            <tr><td colspan="6" class="px-5 py-6 text-center text-xs text-muted">Belum ada catatan pengisian BBM. Klik "+ Catat Isi BBM" untuk mulai memantau konsumsi bensin.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </section>
@@ -545,6 +550,56 @@
 
 @push('scripts')
 <script>
+    // Manajemen Broadcast: Bisa ditutup per user & hilang otomatis tanpa refresh jika dihentikan Owner
+    const broadcastBox = document.getElementById('broadcastAlert');
+    const broadcastTitleEl = document.getElementById('broadcastTitle');
+    const broadcastMsgEl = document.getElementById('broadcastMessage');
+
+    function isBroadcastDismissed(id) {
+        return id && localStorage.getItem('dismissed_broadcast_' + id) === '1';
+    }
+
+    function dismissBroadcast() {
+        const currentId = broadcastBox.dataset.broadcastId;
+        if (currentId) {
+            localStorage.setItem('dismissed_broadcast_' + currentId, '1');
+        }
+        broadcastBox.classList.add('hidden');
+    }
+
+    // Cek saat halaman pertama kali dibuka apakah user ini sudah menutup broadcast ID tersebut
+    (function initBroadcastVisibility() {
+        const initialId = broadcastBox.dataset.broadcastId;
+        if (!initialId || isBroadcastDismissed(initialId)) {
+            broadcastBox.classList.add('hidden');
+        }
+    })();
+
+    // Polling ringan tiap 4 detik agar begitu Owner stop/kirim broadcast, langsung sinkron tanpa refresh
+    setInterval(async () => {
+        try {
+            const res = await fetch('{{ route("api.broadcast.status") }}', {
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+
+            if (!data.active) {
+                broadcastBox.dataset.broadcastId = '';
+                broadcastBox.classList.add('hidden');
+            } else {
+                const newId = String(data.id);
+                broadcastBox.dataset.broadcastId = newId;
+                broadcastTitleEl.innerText = data.title;
+                broadcastMsgEl.innerText = data.message;
+
+                if (!isBroadcastDismissed(newId)) {
+                    broadcastBox.classList.remove('hidden');
+                }
+            }
+        } catch (e) {}
+    }, 4000);
+
     function openCompleteModal(reminderId, serviceName) {
         document.getElementById('completeServiceTitle').innerText = serviceName;
         document.getElementById('formCompleteService').action = '/reminders/' + reminderId + '/complete';
