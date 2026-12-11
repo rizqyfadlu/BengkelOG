@@ -24,65 +24,75 @@
             </a>
 
             <div class="flex items-center gap-3">
-    <!-- Toggle Bahasa ID / EN yang sudah ada -->
-    <div class="flex items-center rounded-full border border-[#E5E7EB] bg-[#F5F5F4] p-0.5 text-xs font-semibold">
-        <button type="button" onclick="setLang('id')" id="btnLangId" class="rounded-full bg-white px-2.5 py-1 text-[#18181B] shadow-sm">ID</button>
-        <button type="button" onclick="setLang('en')" id="btnLangEn" class="rounded-full px-2.5 py-1 text-[#71717A] hover:text-[#18181B]">EN</button>
-    </div>
-
-    @auth
-        <a href="{{ route('dashboard') }}" class="hidden sm:inline-flex rounded-xl bg-[#D97706] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#B45309]">
-            Buka Garasi
-        </a>
-
-        <!-- Dropdown Akun Standby -->
-        <div class="relative" id="homeAccountMenu">
-            <button type="button" onclick="document.getElementById('homeDropdown').classList.toggle('hidden')"
-                class="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-sm font-semibold text-[#18181B] shadow-sm hover:bg-[#F5F5F4]">
-                <span class="max-w-[110px] truncate">{{ Auth::user()->name }}</span>
-                @if(Auth::user()->role !== 'user')
-                    <span class="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#B45309]">
-                        {{ Auth::user()->role }}
-                    </span>
-                @endif
-                <svg class="size-4 text-[#71717A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                </svg>
-            </button>
-
-            <div id="homeDropdown" class="absolute right-0 z-50 mt-2 hidden w-56 rounded-2xl border border-[#E5E7EB] bg-white p-1.5 shadow-lg">
-                <div class="border-b border-[#F4F4F5] px-3 py-2">
-                    <p class="truncate text-xs font-semibold text-[#18181B]">{{ Auth::user()->name }}</p>
-                    <p class="truncate text-[11px] text-[#71717A]">{{ Auth::user()->email }}</p>
+                <!-- Toggle Bahasa ID / EN -->
+                <div class="flex items-center rounded-full border border-[#E5E7EB] bg-[#F5F5F4] p-0.5 text-xs font-semibold">
+                    <a href="{{ route('lang.switch', 'id') }}" class="rounded-full px-2.5 py-1 {{ $lang === 'id' ? 'bg-white text-[#18181B] shadow-sm' : 'text-[#71717A] hover:text-[#18181B]' }}">ID</a>
+                    <a href="{{ route('lang.switch', 'en') }}" class="rounded-full px-2.5 py-1 {{ $lang === 'en' ? 'bg-white text-[#18181B] shadow-sm' : 'text-[#71717A] hover:text-[#18181B]' }}">EN</a>
                 </div>
 
-                <a href="{{ route('dashboard') }}" class="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[#18181B] hover:bg-[#F5F5F4]">
-                    Garasi & Buku Servis
-                </a>
-                <a href="{{ route('profile.edit') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[#18181B] hover:bg-[#F5F5F4]">
-                    Pengaturan Profil
-                </a>
-
-                @if(in_array(Auth::user()->role, ['admin', 'owner']))
-                    <a href="{{ route('admin.index') }}" class="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#D97706] hover:bg-[#FFFBEB]">
-                        <span>Panel {{ ucfirst(Auth::user()->role) }}</span>
-                        <span class="text-[10px]">PIN</span>
+                @auth
+                    <a href="{{ route('dashboard') }}" class="hidden sm:inline-flex rounded-xl bg-[#D97706] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#B45309]">
+                        Buka Garasi
                     </a>
-                @endif
 
-                <form method="POST" action="{{ route('logout') }}" class="mt-1 border-t border-[#F4F4F5] pt-1">
-                    @csrf
-                    <button type="submit" class="w-full rounded-xl px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50">
-                        Keluar
-                    </button>
-                </form>
+                    <!-- Dropdown Akun Standby -->
+                    <div class="relative" id="homeAccountMenu">
+                        <button type="button" onclick="document.getElementById('homeDropdown').classList.toggle('hidden')"
+                            class="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-sm font-semibold text-[#18181B] shadow-sm hover:bg-[#F5F5F4]">
+                            <span class="max-w-[110px] truncate">{{ Auth::user()->name }}</span>
+                            @if(Auth::user()->role !== 'user')
+                                <span class="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#B45309]">
+                                    {{ Auth::user()->role }}
+                                </span>
+                            @endif
+                            <svg class="size-4 text-[#71717A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+
+                        <div id="homeDropdown" class="absolute right-0 z-50 mt-2 hidden w-56 rounded-2xl border border-[#E5E7EB] bg-white p-1.5 shadow-lg">
+                            <div class="border-b border-[#F4F4F5] px-3 py-2">
+                                <p class="truncate text-xs font-semibold text-[#18181B]">{{ Auth::user()->name }}</p>
+                                <p class="truncate text-[11px] text-[#71717A]">{{ Auth::user()->email }}</p>
+                            </div>
+
+                            <a href="{{ route('dashboard') }}" class="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[#18181B] hover:bg-[#F5F5F4]">
+                                Garasi & Buku Servis
+                            </a>
+                            <a href="{{ route('profile') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[#18181B] hover:bg-[#F5F5F4]">
+                                Pengaturan Profil
+                            </a>
+                            <a href="{{ route('logbook.print') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[#18181B] hover:bg-[#F5F5F4]">
+                                Cetak Buku Servis
+                            </a>
+
+                            @if(in_array(Auth::user()->role, ['admin', 'owner']))
+                                <a href="{{ route('admin.index') }}" class="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#D97706] hover:bg-[#FFFBEB]">
+                                    <span>Panel Admin</span>
+                                    <span class="text-[10px]">PIN</span>
+                                </a>
+                            @endif
+
+                            @if(Auth::user()->role === 'owner')
+                                <a href="{{ route('owner.index') }}" class="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#B45309] hover:bg-[#FFFBEB]">
+                                    <span>Panel Owner</span>
+                                    <span class="text-[10px]">PIN</span>
+                                </a>
+                            @endif
+
+                            <form method="POST" action="{{ route('logout') }}" class="mt-1 border-t border-[#F4F4F5] pt-1">
+                                @csrf
+                                <button type="submit" class="w-full rounded-xl px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50">
+                                    Keluar
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @else
+                    <a href="{{ route('login') }}" class="px-3 py-2 text-sm font-semibold text-[#18181B] hover:text-[#D97706]">Masuk</a>
+                    <a href="{{ route('register') }}" class="rounded-xl bg-[#18181B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3F3F46]">Daftar</a>
+                @endauth
             </div>
-        </div>
-    @else
-        <a href="{{ route('login') }}" class="px-3 py-2 text-sm font-semibold text-[#18181B] hover:text-[#D97706]">Masuk</a>
-        <a href="{{ route('register') }}" class="rounded-xl bg-[#18181B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3F3F46]">Daftar</a>
-    @endauth
-</div>
         </div>
     </header>
 
@@ -196,6 +206,25 @@
         </section>
     </main>
 
+    <footer class="mt-16 border-t border-[#E5E7EB] bg-white">
+        <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 text-xs text-[#71717A] sm:flex-row">
+            <div class="flex items-center gap-2">
+                <span class="font-bold text-[#18181B]">Bengkel <span class="text-[#D97706]">OG</span></span>
+                <span>— Logbook Perawatan, Pajak STNK & Konsumsi BBM Kendaraan.</span>
+            </div>
+            <div class="flex items-center gap-5">
+                <a href="#tabel-acuan" class="hover:text-[#18181B]">Standar Interval</a>
+                @auth
+                    <a href="{{ route('dashboard') }}" class="hover:text-[#18181B]">Garasi Saya</a>
+                @else
+                    <a href="{{ route('login') }}" class="hover:text-[#18181B]">Masuk</a>
+                    <a href="{{ route('register') }}" class="hover:text-[#18181B]">Daftar Akun</a>
+                @endauth
+                <span>&copy; {{ date('Y') }} Bengkel OG</span>
+            </div>
+        </div>
+    </footer>
+
     <script>
         let simType = 'motor';
         function setSimType(type) {
@@ -223,35 +252,15 @@
             document.getElementById('simResultList').innerHTML = items.map(i => `<li>${i}</li>`).join('');
         }
         updateSim();
-    </script>
-    <footer class="mt-16 border-t border-[#E5E7EB] bg-white">
-    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 text-xs text-[#71717A] sm:flex-row">
-        <div class="flex items-center gap-2">
-            <span class="font-bold text-[#18181B]">Bengkel <span class="text-[#D97706]">OG</span></span>
-            <span>— Logbook Perawatan, Pajak STNK & Konsumsi BBM Kendaraan.</span>
-        </div>
-        <div class="flex items-center gap-5">
-            <a href="#tabel-interval" class="hover:text-[#18181B]">Standar Interval</a>
-            @auth
-                <a href="{{ route('dashboard') }}" class="hover:text-[#18181B]">Garasi Saya</a>
-            @else
-                <a href="{{ route('login') }}" class="hover:text-[#18181B]">Masuk</a>
-                <a href="{{ route('register') }}" class="hover:text-[#18181B]">Daftar Akun</a>
-            @endauth
-            <span>&copy; {{ date('Y') }} Bengkel OG</span>
-        </div>
-    </div>
-</footer>
 
-<script>
-    // Tutup dropdown otomatis kalau klik di luar area menu
-    document.addEventListener('click', function (e) {
-        const menu = document.getElementById('homeAccountMenu');
-        const drop = document.getElementById('homeDropdown');
-        if (menu && drop && !menu.contains(e.target)) {
-            drop.classList.add('hidden');
-        }
-    });
-</script>
+        // Tutup dropdown otomatis kalau klik di luar area menu
+        document.addEventListener('click', function (e) {
+            const menu = document.getElementById('homeAccountMenu');
+            const drop = document.getElementById('homeDropdown');
+            if (menu && drop && !menu.contains(e.target)) {
+                drop.classList.add('hidden');
+            }
+        });
+    </script>
 </body>
 </html>
