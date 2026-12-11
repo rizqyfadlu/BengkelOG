@@ -11,6 +11,29 @@ use App\Models\AuditLog;
 
 class AdminController extends Controller
 {
+    private function getRealIp(Request $request): string
+    {
+        $candidates = [
+            $request->header('x-vercel-forwarded-for'),
+            $request->header('cf-connecting-ip'),
+            $request->header('x-real-ip'),
+            $request->header('x-forwarded-for'),
+            $request->ip(),
+        ];
+
+        foreach ($candidates as $header) {
+            if (!$header) continue;
+            foreach (explode(',', $header) as $ip) {
+                $ip = trim($ip);
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                    return $ip;
+                }
+            }
+        }
+
+        return $request->ip() ?? '0.0.0.0';
+    }
+
     public function index()
     {
         abort_unless(in_array(auth()->user()->role, ['admin', 'owner']), 403);
@@ -49,7 +72,7 @@ class AdminController extends Controller
             'user_id' => auth()->id(),
             'action' => 'Menambahkan standar servis baru: ' . $std->service_name_id,
             'target' => 'Master Standar #' . $std->id,
-            'ip_address' => $request->ip(),
+            'ip_address' => $this->getRealIp($request),
         ]);
 
         return back()->with('success', 'Standar perawatan baru berhasil ditambahkan.');
@@ -72,7 +95,7 @@ class AdminController extends Controller
             'user_id' => auth()->id(),
             'action' => 'Mengubah interval standar: ' . $standard->service_name_id,
             'target' => 'Master Standar #' . $standard->id,
-            'ip_address' => $request->ip(),
+            'ip_address' => $this->getRealIp($request),
         ]);
 
         return back()->with('success', 'Standar perawatan diperbarui.');
@@ -89,7 +112,7 @@ class AdminController extends Controller
             'user_id' => auth()->id(),
             'action' => 'Menghapus standar servis: ' . $name,
             'target' => 'Master Standar',
-            'ip_address' => $request->ip(),
+            'ip_address' => $this->getRealIp($request),
         ]);
 
         return back()->with('success', 'Standar perawatan dihapus.');

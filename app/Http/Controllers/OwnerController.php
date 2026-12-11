@@ -15,12 +15,34 @@ use App\Models\ExecutiveBroadcast;
 
 class OwnerController extends Controller
 {
+    private function getRealIp(Request $request): string
+    {
+        $candidates = [
+            $request->header('x-vercel-forwarded-for'),
+            $request->header('cf-connecting-ip'),
+            $request->header('x-real-ip'),
+            $request->header('x-forwarded-for'),
+            $request->ip(),
+        ];
+
+        foreach ($candidates as $header) {
+            if (!$header) continue;
+            foreach (explode(',', $header) as $ip) {
+                $ip = trim($ip);
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                    return $ip;
+                }
+            }
+        }
+
+        return $request->ip() ?? '0.0.0.0';
+    }
+
     public function index()
     {
         $user = auth()->user();
         abort_unless($user->role === 'owner', 403);
 
-        // Gerbang PIN Owner
         if (!session('owner_pin_verified')) {
             return view('owner.index', ['pinLocked' => true]);
         }
@@ -30,14 +52,12 @@ class OwnerController extends Controller
         $mobilCount = Vehicle::where('vehicle_type', 'mobil')->count();
         $avgSpend = ServiceLog::avg('cost') ?? 0;
 
-        // Global Fleet Health Index
         $totalReminders = VehicleReminder::count();
         $overdueReminders = VehicleReminder::where('status', 'jatuh_tempo')->count();
         $fleetHealth = $totalReminders > 0
             ? round((($totalReminders - $overdueReminders) / $totalReminders) * 100)
             : 100;
 
-        // Statistik Ekstra Owner
         $totalServiceRevenue = ServiceLog::sum('cost');
         $totalFuelLiters = FuelLog::sum('liters');
         $totalFuelSpend = FuelLog::sum('total_price');
@@ -53,6 +73,8 @@ class OwnerController extends Controller
         $users = User::withCount('vehicles')
             ->orderByRaw("CASE WHEN role='owner' THEN 1 WHEN role='admin' THEN 2 ELSE 3 END")
             ->get();
+
+        $allVehicles = Vehicle::with('user')->latest()->get();
         $auditLogs = AuditLog::with('user')->latest()->take(25)->get();
         $activeBroadcast = ExecutiveBroadcast::where('is_active', true)->latest()->first();
 
@@ -68,6 +90,7 @@ class OwnerController extends Controller
             'totalFuelSpend' => $totalFuelSpend,
             'topWorkshops' => $topWorkshops,
             'users' => $users,
+            'allVehicles' => $allVehicles,
             'auditLogs' => $auditLogs,
             'activeBroadcast' => $activeBroadcast,
         ]);
@@ -95,7 +118,7 @@ class OwnerController extends Controller
             'user_id' => $user->id,
             'action' => 'Membuka Gerbang PIN Ruang Owner / CEO',
             'target' => 'Owner Panel',
-            'ip_address' => $request->ip(),
+            'ip_address' => $this->getRealIp($request),
         ]);
 
         return redirect()->route('owner.index')->with('success', 'PIN terverifikasi. Selamat datang di Ruang Owner!');
@@ -123,7 +146,7 @@ class OwnerController extends Controller
             'user_id' => $user->id,
             'action' => 'Memperbarui PIN Keamanan Owner',
             'target' => 'Keamanan Owner',
-            'ip_address' => $request->ip(),
+            'ip_address' => $this->getRealIp($request),
         ]);
 
         return back()->with('success', 'PIN Keamanan Owner berhasil diperbarui!');
@@ -151,7 +174,7 @@ class OwnerController extends Controller
             'user_id' => auth()->id(),
             'action' => 'Mengirim Executive Broadcast Getar: ' . $data['title'],
             'target' => 'Seluruh Pengguna',
-            'ip_address' => $request->ip(),
+            'ip_address' => $this->getRealIp($request),
         ]);
 
         return back()->with('success', 'Executive Broadcast aktif & dikirim ke dashboard semua pengguna!');
@@ -167,7 +190,7 @@ class OwnerController extends Controller
             'user_id' => auth()->id(),
             'action' => 'Menonaktifkan Executive Broadcast aktif',
             'target' => 'Seluruh Pengguna',
-            'ip_address' => $request->ip(),
+            'ip_address' => $this->getRealIp($request),
         ]);
 
         return back()->with('success', 'Executive Broadcast berhasil dihentikan.');
@@ -185,7 +208,7 @@ class OwnerController extends Controller
             'user_id' => auth()->id(),
             'action' => "Mengubah role {$user->name} menjadi " . strtoupper($data['role']),
             'target' => 'User #' . $user->id,
-            'ip_address' => $request->ip(),
+            'ip_address' => $this->getRealIp($request),
         ]);
 
         return back()->with('success', "Role {$user->name} berhasil diubah menjadi {$data['role']}.");
@@ -203,10 +226,28 @@ class OwnerController extends Controller
             'user_id' => auth()->id(),
             'action' => "Menghapus akun pengguna: {$name}",
             'target' => 'User Management',
-            'ip_address' => $request->ip(),
+            'ip_address' => $this->getRealIp($request),
         ]);
 
         return back()->with('success', "Akun {$name} berhasil dihapus permanen.");
+    }
+
+    public function destroyVehicle(Request $request, Vehicle $vehicle)
+    {
+        abort_unless(auth()->user()->role === 'owner' && session('owner_pin_verified'), 403);
+
+        $ownerName = $vehicle->user->name ?? 'User';
+        $label = "{$vehicle->brand_model} ({$vehicle->plate_number})";
+        $vehicle->delete();
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => "Menghapus kendaraan {$label} milik {$ownerName}",
+            'target' => 'Manajemen Armada',
+            'ip_address' => $this->getRealIp($request),
+        ]);
+
+        return back()->with('success', "Kendaraan {$label} milik {$ownerName} berhasil dihapus.");
     }
 
     public function destroyAuditLog(AuditLog $auditLog)
