@@ -1,8 +1,12 @@
 {
     "version": 2,
     "framework": null,
+    "buildCommand": "vite build",
+    "outputDirectory": "public",
     "functions": {
-        "api/index.php": { "runtime": "vercel-php@0.7.2" }
+        "api/index.php": {
+            "runtime": "vercel-php@0.7.2"
+        }
     },
     "routes": [
         { "src": "/build/(.*)", "dest": "/public/build/$1" },
