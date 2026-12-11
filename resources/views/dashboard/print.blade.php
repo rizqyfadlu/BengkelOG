@@ -4,16 +4,21 @@
     <meta charset="UTF-8">
     <title>Buku Servis Digital — Bengkel OG</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <style>@media print { .no-print { display: none; } }</style>
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            @page { margin: 14mm; }
+        }
+    </style>
 </head>
-<body class="bg-white p-8 text-[#18181B]">
+<body class="bg-white p-8 text-[#18181B] print:p-0">
     <div class="mx-auto max-w-4xl">
         <div class="no-print mb-6 flex items-center justify-between rounded-lg border border-[#E5E7EB] bg-[#FAFAF9] p-4">
             <p class="text-sm text-[#3F3F46]">Pratinjau Cetak Buku Servis Resmi <strong>Bengkel OG</strong></p>
-            <button onclick="window.print()" class="rounded-lg bg-[#D97706] px-4 py-2 text-sm font-medium text-white">Cetak / Simpan PDF</button>
+            <button type="button" onclick="window.print()" class="rounded-lg bg-[#D97706] px-4 py-2 text-sm font-medium text-white hover:bg-[#B45309]">Cetak / Simpan PDF</button>
         </div>
 
-        <div class="border-b-2 border-[#18181B] pb-4 flex items-center justify-between">
+        <div class="flex items-center justify-between border-b-2 border-[#18181B] pb-4">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight">BENGKEL <span class="text-[#D97706]">OG</span></h1>
                 <p class="text-xs text-[#71717A]">Buku Riwayat Perawatan & Logbook Servis Kendaraan</p>
@@ -26,7 +31,7 @@
 
         @foreach($vehicles as $v)
         <div class="mt-8">
-            <div class="mb-3 flex items-center justify-between bg-[#F5F5F4] px-4 py-2.5 rounded">
+            <div class="mb-3 flex items-center justify-between rounded bg-[#F5F5F4] px-4 py-2.5">
                 <div>
                     <h2 class="font-semibold">{{ $v->brand_model }} ({{ strtoupper($v->vehicle_type) }})</h2>
                     <p class="text-xs text-[#71717A]">Odometer Terakhir: {{ number_format($v->current_odometer, 0, ',', '.') }} km</p>

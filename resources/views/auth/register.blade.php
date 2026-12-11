@@ -7,6 +7,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <style>
+        .og-eye-btn .pupil { transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), fill 0.25s ease; transform-origin: 12px 12px; }
+        .og-eye-btn.peeking .pupil { transform: scale(1.35) rotate(135deg); fill: #D97706; }
+        .og-eye-btn .lid { transition: opacity 0.2s ease, transform 0.25s ease; transform-origin: 12px 12px; }
+        .og-eye-btn.peeking .lid { opacity: 0; transform: scaleY(0.2); }
+    </style>
 </head>
 <body class="flex min-h-screen items-center justify-center bg-[#F5F5F4] p-4 font-['Inter'] text-[#18181B] antialiased">
     <div class="relative w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 md:p-8 shadow-sm">
@@ -61,13 +67,37 @@
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                     <label class="block text-xs font-semibold text-[#18181B]">Kata sandi</label>
-                    <input type="password" id="regPass" name="password" required placeholder="Minimal 6 karakter"
-                        class="mt-1.5 w-full rounded-xl border border-[#D4D4D8] px-3.5 py-2.5 text-sm placeholder-[#A1A1AA] outline-none focus:border-[#D97706]">
+                    <div class="relative mt-1.5">
+                        <input type="password" id="regPass" name="password" required placeholder="Min. 6 karakter"
+                            class="w-full rounded-xl border border-[#D4D4D8] py-2.5 pl-3.5 pr-10 text-sm placeholder-[#A1A1AA] outline-none focus:border-[#D97706]">
+                        <button type="button" onclick="toggleOgEye('regPass', this)"
+                            title="Intip / Sembunyikan Kata Sandi"
+                            class="og-eye-btn absolute inset-y-0 right-1 my-auto flex size-8 items-center justify-center rounded-lg text-[#71717A] transition-colors hover:bg-[#F5F5F4] hover:text-[#18181B]">
+                            <svg class="size-4" viewBox="0 0 24 24" fill="none">
+                                <path d="M2.5 12C4.8 7.5 8.2 5.5 12 5.5C15.8 5.5 19.2 7.5 21.5 12C19.2 16.5 15.8 18.5 12 18.5C8.2 18.5 4.8 16.5 2.5 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                                <circle class="pupil" cx="12" cy="12" r="2.7" fill="#18181B"/>
+                                <path d="M12 12L14.2 9.8" stroke="#D97706" stroke-width="1.6" stroke-linecap="round"/>
+                                <path class="lid" d="M4 20L20 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-[#18181B]">Ulangi kata sandi</label>
-                    <input type="password" id="regPassConf" name="password_confirmation" required placeholder="Ketik ulang sandi"
-                        class="mt-1.5 w-full rounded-xl border border-[#D4D4D8] px-3.5 py-2.5 text-sm placeholder-[#A1A1AA] outline-none focus:border-[#D97706]">
+                    <div class="relative mt-1.5">
+                        <input type="password" id="regPassConf" name="password_confirmation" required placeholder="Ketik ulang"
+                            class="w-full rounded-xl border border-[#D4D4D8] py-2.5 pl-3.5 pr-10 text-sm placeholder-[#A1A1AA] outline-none focus:border-[#D97706]">
+                        <button type="button" onclick="toggleOgEye('regPassConf', this)"
+                            title="Intip / Sembunyikan Konfirmasi Sandi"
+                            class="og-eye-btn absolute inset-y-0 right-1 my-auto flex size-8 items-center justify-center rounded-lg text-[#71717A] transition-colors hover:bg-[#F5F5F4] hover:text-[#18181B]">
+                            <svg class="size-4" viewBox="0 0 24 24" fill="none">
+                                <path d="M2.5 12C4.8 7.5 8.2 5.5 12 5.5C15.8 5.5 19.2 7.5 21.5 12C19.2 16.5 15.8 18.5 12 18.5C8.2 18.5 4.8 16.5 2.5 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                                <circle class="pupil" cx="12" cy="12" r="2.7" fill="#18181B"/>
+                                <path d="M12 12L14.2 9.8" stroke="#D97706" stroke-width="1.6" stroke-linecap="round"/>
+                                <path class="lid" d="M4 20L20 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -80,7 +110,7 @@
 
             <button type="button" id="btnSendOtp" onclick="sendRegisterOtp()"
                 class="w-full rounded-xl bg-[#D97706] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#B45309]">
-                Kirim Kode Verifikasi Email
+                Buat Akun
             </button>
 
             <button type="button" id="btnVerifySubmit" onclick="verifyAndRegister()"
@@ -101,6 +131,13 @@
 
         emailjs.init(EMAILJS_PUBLIC_KEY);
         let generatedOtp = null;
+
+        function toggleOgEye(inputId, btn) {
+            const input = document.getElementById(inputId);
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            btn.classList.toggle('peeking', isHidden);
+        }
 
         function showStatus(msg, isError = false) {
             const box = document.getElementById('otpStatusBox');

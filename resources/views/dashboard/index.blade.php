@@ -280,30 +280,40 @@
                     </button>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[540px] text-sm">
-                        <thead>
-                            <tr class="border-b border-line bg-sunken text-left text-xs font-medium text-muted">
-                                <th class="px-4 py-2.5 md:px-5">Tanggal</th>
-                                <th class="px-3 py-2.5">Jenis BBM</th>
-                                <th class="px-3 py-2.5 text-right">Liter</th>
-                                <th class="px-3 py-2.5 text-right">Odometer</th>
-                                <th class="px-4 py-2.5 text-right md:px-5">Total Bayar</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-line">
-                            @forelse($activeVehicle->fuelLogs->sortByDesc('fill_date') as $fuel)
-                            <tr>
-                                <td class="whitespace-nowrap px-4 py-3 text-muted md:px-5">{{ \Carbon\Carbon::parse($fuel->fill_date)->format('d M Y') }}</td>
-                                <td class="px-3 py-3 font-medium">{{ $fuel->fuel_type }}</td>
-                                <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono">{{ number_format($fuel->liters, 2, ',', '.') }} L</td>
-                                <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono text-ink-2">{{ number_format($fuel->odometer, 0, ',', '.') }} km</td>
-                                <td class="tnum whitespace-nowrap px-4 py-3 text-right font-mono font-medium md:px-5">Rp {{ number_format($fuel->total_price, 0, ',', '.') }}</td>
-                            </tr>
-                            @empty
-                            <tr><td colspan="5" class="px-5 py-6 text-center text-xs text-muted">Belum ada catatan pengisian BBM. Klik "+ Catat Isi BBM" untuk mulai memantau konsumsi bensin.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
+                    <table class="w-full min-w-[580px] text-sm">
+    <thead>
+        <tr class="border-b border-line bg-sunken text-left text-xs font-medium text-muted">
+            <th class="px-4 py-2.5 md:px-5">Tanggal</th>
+            <th class="px-3 py-2.5">Jenis BBM</th>
+            <th class="px-3 py-2.5 text-right">Liter</th>
+            <th class="px-3 py-2.5 text-right">Odometer</th>
+            <th class="px-3 py-2.5 text-right">Total Bayar</th>
+            <th class="px-4 py-2.5 text-right md:px-5">Aksi</th>
+        </tr>
+    </thead>
+    <tbody class="divide-y divide-line">
+        @forelse($activeVehicle->fuelLogs->sortByDesc('fill_date') as $fuel)
+        <tr>
+            <td class="whitespace-nowrap px-4 py-3 text-muted md:px-5">{{ \Carbon\Carbon::parse($fuel->fill_date)->format('d M Y') }}</td>
+            <td class="px-3 py-3 font-medium">{{ $fuel->fuel_type }}</td>
+            <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono">{{ number_format($fuel->liters, 2, ',', '.') }} L</td>
+            <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono text-ink-2">{{ number_format($fuel->odometer, 0, ',', '.') }} km</td>
+            <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono font-medium">Rp {{ number_format($fuel->total_price, 0, ',', '.') }}</td>
+            <td class="whitespace-nowrap px-4 py-3 text-right md:px-5">
+                <form method="POST" action="{{ route('fuel.destroy', $fuel) }}" onsubmit="return confirm('Hapus catatan pengisian BBM ini?');" class="inline">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="rounded-md border border-danger-line bg-danger-soft px-2.5 py-1 text-xs font-medium text-danger transition-colors hover:bg-danger hover:text-white">
+                        Hapus
+                    </button>
+                </form>
+            </td>
+        </tr>
+        @empty
+        <tr><td colspan="6" class="px-5 py-6 text-center text-xs text-muted">Belum ada catatan pengisian BBM. Klik "+ Catat Isi BBM" untuk mulai memantau konsumsi bensin.</td></tr>
+        @endforelse
+    </tbody>
+</table>
                 </div>
             </div>
         </section>

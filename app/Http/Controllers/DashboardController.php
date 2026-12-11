@@ -95,6 +95,14 @@ class DashboardController extends Controller
             ->with('oil_due_alert', $hasOverdue);
     }
 
+    public function destroyFuel(FuelLog $fuelLog)
+{
+    abort_if($fuelLog->vehicle->user_id !== auth()->id(), 403);
+    $fuelLog->delete();
+
+    return back()->with('success', 'Riwayat pengisian BBM berhasil dihapus.');
+}
+
     public function updateOdometer(Request $request, Vehicle $vehicle)
     {
         abort_if($vehicle->user_id !== auth()->id(), 403);

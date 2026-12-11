@@ -6,7 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\OwnerController;
 
-// Halaman Utama Publik (Landing Page sebelum Login)
+// Halaman Utama Publik
 Route::get('/', function () {
     $standards = \App\Models\ServiceStandard::orderBy('id')->get();
     return view('welcome', compact('standards'));
@@ -24,7 +24,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/forgot-password', [AuthController::class, 'showForgot'])->name('password.request');
 });
 
-// Halaman Reset Password via Link EmailJS (Bisa dibuka Guest maupun User yang sedang Login)
+// Halaman Reset Password via Link EmailJS
 Route::get('/reset-password', [AuthController::class, 'showResetForm'])->name('password.reset.form');
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 
@@ -37,6 +37,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/vehicles', [DashboardController::class, 'storeVehicle'])->name('vehicles.store');
     Route::post('/vehicles/{vehicle}/odometer', [DashboardController::class, 'updateOdometer'])->name('vehicles.odometer');
     Route::post('/vehicles/{vehicle}/fuel', [DashboardController::class, 'storeFuel'])->name('vehicles.fuel');
+    Route::delete('/fuel-logs/{fuelLog}', [DashboardController::class, 'destroyFuel'])->name('fuel.destroy');
     Route::post('/reminders/{reminder}/complete', [DashboardController::class, 'completeReminder'])->name('reminders.complete');
 
     // Profil & Buku Servis Cetak
@@ -52,10 +53,15 @@ Route::middleware('auth')->group(function () {
         Route::delete('/standards/{standard}', [AdminController::class, 'destroyStandard'])->name('standards.destroy');
     });
 
-    // Panel Owner / CEO (Khusus Role Owner)
+    // Panel Owner / CEO (Khusus Role Owner + Gerbang PIN)
     Route::prefix('owner')->name('owner.')->group(function () {
         Route::get('/', [OwnerController::class, 'index'])->name('index');
+        Route::post('/verify-pin', [OwnerController::class, 'verifyPin'])->name('verify-pin');
+        Route::post('/lock-pin', [OwnerController::class, 'lockPin'])->name('lock-pin');
+        Route::post('/update-pin', [OwnerController::class, 'updatePin'])->name('update-pin');
         Route::post('/broadcast', [OwnerController::class, 'sendBroadcast'])->name('broadcast');
+        Route::post('/broadcast/stop', [OwnerController::class, 'stopBroadcast'])->name('broadcast.stop');
         Route::post('/users/{user}/role', [OwnerController::class, 'updateRole'])->name('users.role');
+        Route::delete('/users/{user}', [OwnerController::class, 'destroyUser'])->name('users.destroy');
     });
 });

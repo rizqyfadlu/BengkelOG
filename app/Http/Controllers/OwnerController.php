@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleReminder;
 use App\Models\ServiceLog;
+use App\Models\FuelLog;
 use App\Models\AuditLog;
 use App\Models\ExecutiveBroadcast;
 
@@ -14,7 +17,13 @@ class OwnerController extends Controller
 {
     public function index()
     {
-        abort_unless(auth()->user()->role === 'owner', 403);
+        $user = auth()->user();
+        abort_unless($user->role === 'owner', 403);
+
+        // Gerbang PIN Owner: jika sesi belum terverifikasi PIN, tampilkan layar kunci PIN
+        if (!session('owner_pin_verified')) {
+            return view('owner.index', ['pinLocked' => true]);
+        }
 
         $totalUsers = User::count();
         $motorCount = Vehicle::where('vehicle_type', 'motor')->count();
@@ -28,19 +37,101 @@ class OwnerController extends Controller
             ? round((($totalReminders - $overdueReminders) / $totalReminders) * 100)
             : 100;
 
-        $users = User::orderByRaw("CASE WHEN role='owner' THEN 1 WHEN role='admin' THEN 2 ELSE 3 END")->get();
+        // Statistik Ekstra Owner: Total Belanja Servis, Total Liter & Belanja BBM Global, & Top Bengkel
+        $totalServiceRevenue = ServiceLog::sum('cost');
+        $totalFuelLiters = FuelLog::sum('liters');
+        $totalFuelSpend = FuelLog::sum('total_price');
+
+        $topWorkshops = ServiceLog::whereNotNull('workshop_name')
+            ->where('workshop_name', '!=', '')
+            ->select('workshop_name', DB::raw('COUNT(*) as visits'), DB::raw('SUM(cost) as total_cost'))
+            ->groupBy('workshop_name')
+            ->orderByDesc('visits')
+            ->take(5)
+            ->get();
+
+        $users = User::withCount('vehicles')
+            ->orderByRaw("CASE WHEN role='owner' THEN 1 WHEN role='admin' THEN 2 ELSE 3 END")
+            ->get();
         $auditLogs = AuditLog::with('user')->latest()->take(15)->get();
         $activeBroadcast = ExecutiveBroadcast::where('is_active', true)->latest()->first();
 
-        return view('owner.index', compact(
-            'totalUsers', 'motorCount', 'mobilCount', 'avgSpend',
-            'fleetHealth', 'users', 'auditLogs', 'activeBroadcast'
-        ));
+        return view('owner.index', [
+            'pinLocked' => false,
+            'totalUsers' => $totalUsers,
+            'motorCount' => $motorCount,
+            'mobilCount' => $mobilCount,
+            'avgSpend' => $avgSpend,
+            'fleetHealth' => $fleetHealth,
+            'totalServiceRevenue' => $totalServiceRevenue,
+            'totalFuelLiters' => $totalFuelLiters,
+            'totalFuelSpend' => $totalFuelSpend,
+            'topWorkshops' => $topWorkshops,
+            'users' => $users,
+            'auditLogs' => $auditLogs,
+            'activeBroadcast' => $activeBroadcast,
+        ]);
+    }
+
+    public function verifyPin(Request $request)
+    {
+        $user = auth()->user();
+        abort_unless($user->role === 'owner', 403);
+
+        $request->validate(['pin' => 'required|string']);
+
+        $defaultPin = config('bengkel.default_owner_pin', '123456');
+        $isValid = $user->owner_pin
+            ? (Hash::check($request->pin, $user->owner_pin) || $request->pin === $user->owner_pin)
+            : ($request->pin === $defaultPin);
+
+        if (!$isValid) {
+            return back()->withErrors(['pin' => 'PIN Keamanan Owner salah! Akses ditolak.']);
+        }
+
+        session(['owner_pin_verified' => true]);
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'action' => 'Membuka Gerbang PIN Ruang Owner / CEO',
+            'target' => 'Owner Panel',
+            'ip_address' => $request->ip(),
+        ]);
+
+        return redirect()->route('owner.index')->with('success', 'PIN terverifikasi. Selamat datang di Ruang Owner!');
+    }
+
+    public function lockPin()
+    {
+        abort_unless(auth()->user()->role === 'owner', 403);
+        session()->forget('owner_pin_verified');
+        return redirect()->route('owner.index')->with('success', 'Ruang Owner berhasil dikunci ulang.');
+    }
+
+    public function updatePin(Request $request)
+    {
+        $user = auth()->user();
+        abort_unless($user->role === 'owner' && session('owner_pin_verified'), 403);
+
+        $data = $request->validate([
+            'new_pin' => 'required|digits:6|confirmed',
+        ]);
+
+        $user->update(['owner_pin' => Hash::make($data['new_pin'])]);
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'action' => 'Memperbarui PIN Keamanan Owner (6 Digit)',
+            'target' => 'Keamanan Owner',
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', 'PIN Keamanan Owner berhasil diperbarui!');
     }
 
     public function sendBroadcast(Request $request)
     {
-        abort_unless(auth()->user()->role === 'owner', 403);
+        abort_unless(auth()->user()->role === 'owner' && session('owner_pin_verified'), 403);
 
         $data = $request->validate([
             'title' => 'required|string|max:120',
@@ -66,9 +157,25 @@ class OwnerController extends Controller
         return back()->with('success', 'Executive Broadcast aktif & dikirim ke dashboard semua pengguna!');
     }
 
+    public function stopBroadcast(Request $request)
+    {
+        abort_unless(auth()->user()->role === 'owner' && session('owner_pin_verified'), 403);
+
+        ExecutiveBroadcast::where('is_active', true)->update(['is_active' => false]);
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'Menonaktifkan Executive Broadcast aktif',
+            'target' => 'Seluruh Pengguna',
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', 'Executive Broadcast berhasil dihentikan.');
+    }
+
     public function updateRole(Request $request, User $user)
     {
-        abort_unless(auth()->user()->role === 'owner', 403);
+        abort_unless(auth()->user()->role === 'owner' && session('owner_pin_verified'), 403);
         abort_if($user->id === auth()->id(), 403);
 
         $data = $request->validate(['role' => 'required|in:user,admin']);
@@ -82,5 +189,23 @@ class OwnerController extends Controller
         ]);
 
         return back()->with('success', "Role {$user->name} berhasil diubah menjadi {$data['role']}.");
+    }
+
+    public function destroyUser(Request $request, User $user)
+    {
+        abort_unless(auth()->user()->role === 'owner' && session('owner_pin_verified'), 403);
+        abort_if($user->id === auth()->id() || $user->role === 'owner', 403);
+
+        $name = $user->name;
+        $user->delete();
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => "Menghapus akun pengguna: {$name}",
+            'target' => 'User Management',
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', "Akun {$name} berhasil dihapus permanen.");
     }
 }
