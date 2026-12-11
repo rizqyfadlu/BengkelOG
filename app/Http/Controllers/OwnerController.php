@@ -120,8 +120,8 @@ class OwnerController extends Controller
         $request->validate(['pin' => 'required|string']);
 
         $defaultPin = config('bengkel.default_owner_pin', '1144');
-        $isValid = $user->owner_pin
-            ? (Hash::check($request->pin, $user->owner_pin) || $request->pin === $user->owner_pin || $request->pin === $defaultPin)
+        $isValid = !empty($user->owner_pin)
+            ? (Hash::check($request->pin, $user->owner_pin) || $request->pin === $user->owner_pin)
             : ($request->pin === $defaultPin);
 
         if (!$isValid) {

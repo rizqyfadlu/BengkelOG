@@ -104,5 +104,80 @@
     }
 </script>
 @stack('scripts')
+
+<!-- Global Top Progress Bar & Button Loading Animation -->
+<div id="ogTopLoader" class="pointer-events-none fixed left-0 top-0 z-[9999] h-[3px] w-0 bg-[#D97706] shadow-[0_0_8px_#D97706] transition-all duration-300 ease-out"></div>
+
+<script>
+    (function () {
+        const loader = document.getElementById('ogTopLoader');
+        let loadInterval = null;
+
+        function startTopLoader() {
+            if (!loader) return;
+            clearInterval(loadInterval);
+            loader.style.opacity = '1';
+            loader.style.width = '25%';
+            let progress = 25;
+            loadInterval = setInterval(() => {
+                if (progress < 88) {
+                    progress += Math.random() * 8;
+                    loader.style.width = progress + '%';
+                }
+            }, 250);
+        }
+
+        // Jalankan top bar saat berpindah halaman lewat link <a>
+        document.addEventListener('click', function (e) {
+            const link = e.target.closest('a[href]');
+            if (!link) return;
+            const href = link.getAttribute('href');
+            if (!href || href.startsWith('#') || href.startsWith('javascript:') || link.target === '_blank' || e.ctrlKey || e.metaKey) return;
+            startTopLoader();
+        });
+
+        // Jalankan top bar + animasi spinner pada tombol saat form disubmit
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (e.defaultPrevented) return;
+            startTopLoader();
+
+            const btn = form.querySelector('button[type="submit"], button:not([type])');
+            if (btn && !btn.dataset.loadingAttached) {
+                btn.dataset.loadingAttached = '1';
+                btn.disabled = true;
+                btn.classList.add('opacity-80', 'cursor-not-allowed');
+                const originalHtml = btn.innerHTML;
+                btn.innerHTML = `
+                    <span class="inline-flex items-center justify-center gap-2">
+                        <svg class="size-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                        </svg>
+                        <span>Memproses...</span>
+                    </span>
+                `;
+                // Fallback kembalikan tombol jika batal navigasi
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-80', 'cursor-not-allowed');
+                    btn.innerHTML = originalHtml;
+                    delete btn.dataset.loadingAttached;
+                }, 12000);
+            }
+        });
+
+        window.addEventListener('pageshow', function () {
+            clearInterval(loadInterval);
+            if (loader) {
+                loader.style.width = '100%';
+                setTimeout(() => {
+                    loader.style.opacity = '0';
+                    loader.style.width = '0%';
+                }, 200);
+            }
+        });
+    })();
+</script>
 </body>
 </html>

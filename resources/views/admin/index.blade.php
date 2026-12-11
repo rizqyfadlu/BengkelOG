@@ -34,7 +34,7 @@
     <section class="overflow-hidden rounded-xl border border-line bg-paper">
         <div class="border-b border-line px-4 py-3.5 md:px-5">
             <h2 class="font-semibold">Master Interval Acuan Servis ({{ $standards->count() }})</h2>
-            <p class="text-xs text-muted">Perubahan interval acuan langsung mencatat log aktivitas ke Panel Owner.</p>
+            <p class="text-xs text-muted">Setiap pembaruan interval otomatis diterapkan pada perhitungan jadwal servis seluruh kendaraan pengguna.</p>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full min-w-[700px] text-sm">
@@ -93,7 +93,7 @@
                     <tr>
                         <td class="px-4 py-3 font-medium md:px-5">{{ $usr->name }}</td>
                         <td class="px-3 py-3 font-mono text-xs text-muted">{{ $usr->email }}</td>
-                        <td class="px-3 py-3"><span class="rounded bg-canvas px-2 py-0.5 font-mono text-xs uppercase">{{ $usr->role }}</span></td>
+                        <td class="px-3 py-3"><span class="rounded bg-canvas px-2 py-0.5 font-mono text-xs uppercase">{{ $usr->role === 'owner' ? 'admin' : $usr->role }}</span></td>
                         <td class="px-4 py-3 text-right font-mono md:px-5">{{ $usr->vehicles_count }}</td>
                     </tr>
                     @endforeach
