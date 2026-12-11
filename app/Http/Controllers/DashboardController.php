@@ -1,0 +1,183 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use App\Models\Vehicle;
+use App\Models\ServiceStandard;
+use App\Models\VehicleReminder;
+use App\Models\ServiceLog;
+use App\Models\ExecutiveBroadcast;
+use App\Models\FuelLog;
+
+class DashboardController extends Controller
+{
+    public function index(Request $request)
+{
+    $user = auth()->user();
+    $vehicles = $user->vehicles()->with(['reminders.standard', 'serviceLogs', 'fuelLogs'])->get();
+    $activeVehicle = $vehicles->firstWhere('id', $request->vehicle_id) ?? $vehicles->first();
+
+    $monthlySpend = ServiceLog::whereIn('vehicle_id', $vehicles->pluck('id'))
+        ->whereMonth('service_date', now()->month)
+        ->whereYear('service_date', now()->year)
+        ->sum('cost');
+
+    $monthlyFuelSpend = FuelLog::whereIn('vehicle_id', $vehicles->pluck('id'))
+        ->whereMonth('fill_date', now()->month)
+        ->whereYear('fill_date', now()->year)
+        ->sum('total_price');
+
+    $broadcast = ExecutiveBroadcast::where('is_active', true)->latest()->first();
+    $overdueCount = $activeVehicle ? $activeVehicle->reminders->where('status', 'jatuh_tempo')->count() : 0;
+
+    return view('dashboard.index', compact(
+        'user', 'vehicles', 'activeVehicle', 'monthlySpend', 'monthlyFuelSpend', 'broadcast', 'overdueCount'
+    ));
+}
+
+public function storeVehicle(Request $request)
+{
+    $data = $request->validate([
+        'vehicle_type' => 'required|in:motor,mobil',
+        'brand_model' => 'required|string|max:100',
+        'plate_number' => 'required|string|max:20',
+        'year' => 'nullable|integer',
+        'stnk_due_date' => 'nullable|date',
+        'plate_due_date' => 'nullable|date',
+        'current_odometer' => 'required|integer|min:0',
+        'daily_km' => 'required|integer|min:1',
+        'specs_note' => 'nullable|string|max:255',
+    ]);
+
+    $vehicle = auth()->user()->vehicles()->create($data);
+
+    $standards = ServiceStandard::whereIn('vehicle_type', [$data['vehicle_type'], 'semua'])->get();
+    foreach ($standards as $std) {
+        VehicleReminder::create([
+            'vehicle_id' => $vehicle->id,
+            'service_standard_id' => $std->id,
+            'last_service_km' => $data['current_odometer'],
+            'last_service_date' => now(),
+            'next_service_km' => $std->interval_km ? $data['current_odometer'] + $std->interval_km : null,
+            'next_service_date' => $std->interval_months ? now()->addMonths($std->interval_months) : null,
+            'status' => 'aman',
+        ]);
+    }
+
+    return redirect()->route('dashboard', ['vehicle_id' => $vehicle->id])
+        ->with('success', 'Kendaraan & masa berlaku STNK berhasil ditambahkan ke garasi!');
+}
+
+public function storeFuel(Request $request, Vehicle $vehicle)
+{
+    abort_if($vehicle->user_id !== auth()->id(), 403);
+
+    $data = $request->validate([
+        'fill_date' => 'required|date',
+        'odometer' => 'required|integer|min:' . $vehicle->current_odometer,
+        'liters' => 'required|numeric|min:0.1',
+        'total_price' => 'required|integer|min:1000',
+        'fuel_type' => 'required|string|max:50',
+    ]);
+
+    $vehicle->fuelLogs()->create($data);
+
+    // Sekaligus update odometer kendaraan jika odometer isi bensin lebih baru
+    if ($data['odometer'] > $vehicle->current_odometer) {
+        $vehicle->update(['current_odometer' => $data['odometer']]);
+    }
+
+    return back()->with('success', 'Catatan pengisian BBM disimpan & konsumsi KM/L dihitung ulang!');
+}
+
+    public function updateOdometer(Request $request, Vehicle $vehicle)
+    {
+        abort_if($vehicle->user_id !== auth()->id(), 403);
+
+        $data = $request->validate([
+            'current_odometer' => 'required|integer|min:' . $vehicle->current_odometer,
+        ]);
+
+        $vehicle->update(['current_odometer' => $data['current_odometer']]);
+
+        // Evaluasi ulang status semua pengingat berdasarkan odometer baru
+        foreach ($vehicle->reminders as $reminder) {
+            if ($reminder->next_service_km) {
+                $remaining = $reminder->next_service_km - $data['current_odometer'];
+                if ($remaining <= 0) {
+                    $reminder->update(['status' => 'jatuh_tempo']);
+                } elseif ($remaining <= 500) {
+                    $reminder->update(['status' => 'segera']);
+                } else {
+                    $reminder->update(['status' => 'aman']);
+                }
+            }
+        }
+
+        return back()->with('success', 'Odometer diperbarui! Status komponen telah dihitung ulang.');
+    }
+
+    public function completeReminder(Request $request, VehicleReminder $reminder)
+    {
+        $vehicle = $reminder->vehicle;
+        abort_if($vehicle->user_id !== auth()->id(), 403);
+
+        $data = $request->validate([
+            'cost' => 'required|integer|min:0',
+            'workshop_name' => 'nullable|string|max:100',
+            'notes' => 'nullable|string|max:255',
+        ]);
+
+        // Simpan ke riwayat pengeluaran (Logbook)
+        ServiceLog::create([
+            'vehicle_id' => $vehicle->id,
+            'service_standard_id' => $reminder->service_standard_id,
+            'service_title' => $reminder->standard->service_name_id,
+            'service_date' => now(),
+            'odometer_at_service' => $vehicle->current_odometer,
+            'cost' => $data['cost'],
+            'workshop_name' => $data['workshop_name'] ?? auth()->user()->favorite_workshop,
+            'notes' => $data['notes'],
+        ]);
+
+        // Reset jadwal berikutnya
+        $std = $reminder->standard;
+        $reminder->update([
+            'last_service_km' => $vehicle->current_odometer,
+            'last_service_date' => now(),
+            'next_service_km' => $std->interval_km ? $vehicle->current_odometer + $std->interval_km : null,
+            'next_service_date' => $std->interval_months ? now()->addMonths($std->interval_months) : null,
+            'status' => 'aman',
+        ]);
+
+        return back()->with('success', 'Servis dicatat ke Buku Servis & pengingat di-reset!');
+    }
+
+    public function profile()
+    {
+        return view('dashboard.profile', ['user' => auth()->user()]);
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $user = auth()->user();
+        $data = $request->validate([
+            'name' => 'required|string|max:100',
+            'phone' => 'nullable|string|max:20',
+            'favorite_workshop' => 'nullable|string|max:100',
+            'workshop_phone' => 'nullable|string|max:20',
+        ]);
+
+        $data['vibration_enabled'] = $request->has('vibration_enabled');
+        $user->update($data);
+
+        return back()->with('success', 'Profil & pengaturan notifikasi disimpan.');
+    }
+
+    public function printLogbook()
+    {
+        $vehicles = auth()->user()->vehicles()->with('serviceLogs')->get();
+        return view('dashboard.print', compact('vehicles'));
+    }
+}

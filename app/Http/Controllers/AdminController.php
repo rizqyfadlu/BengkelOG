@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\VehicleReminder;
+use App\Models\ServiceStandard;
+use App\Models\AuditLog;
+
+class AdminController extends Controller
+{
+    public function index()
+    {
+        abort_unless(in_array(auth()->user()->role, ['admin', 'owner']), 403);
+
+        $stats = [
+            'users' => User::count(),
+            'vehicles' => Vehicle::count(),
+            'overdue' => VehicleReminder::where('status', 'jatuh_tempo')->count(),
+        ];
+
+        $standards = ServiceStandard::orderBy('id')->get();
+        $users = User::withCount('vehicles')->latest()->get();
+
+        return view('admin.index', compact('stats', 'standards', 'users'));
+    }
+
+    public function storeStandard(Request $request)
+    {
+        abort_unless(in_array(auth()->user()->role, ['admin', 'owner']), 403);
+
+        $data = $request->validate([
+            'service_name_id' => 'required|string|max:100',
+            'service_name_en' => 'required|string|max:100',
+            'vehicle_type' => 'required|in:motor,mobil,semua',
+            'interval_label_id' => 'required|string|max:100',
+            'interval_label_en' => 'required|string|max:100',
+            'interval_km' => 'nullable|integer',
+            'interval_months' => 'nullable|integer',
+            'notes_id' => 'nullable|string',
+            'notes_en' => 'nullable|string',
+        ]);
+
+        $std = ServiceStandard::create($data);
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'Menambahkan standar servis baru: ' . $std->service_name_id,
+            'target' => 'Master Standar #' . $std->id,
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', 'Standar perawatan baru berhasil ditambahkan.');
+    }
+
+    public function updateStandard(Request $request, ServiceStandard $standard)
+    {
+        abort_unless(in_array(auth()->user()->role, ['admin', 'owner']), 403);
+
+        $data = $request->validate([
+            'service_name_id' => 'required|string|max:100',
+            'interval_label_id' => 'required|string|max:100',
+            'interval_km' => 'nullable|integer',
+            'notes_id' => 'nullable|string',
+        ]);
+
+        $standard->update($data);
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'Mengubah interval standar: ' . $standard->service_name_id,
+            'target' => 'Master Standar #' . $standard->id,
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', 'Standar perawatan diperbarui.');
+    }
+
+    public function destroyStandard(Request $request, ServiceStandard $standard)
+    {
+        abort_unless(in_array(auth()->user()->role, ['admin', 'owner']), 403);
+
+        $name = $standard->service_name_id;
+        $standard->delete();
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'Menghapus standar servis: ' . $name,
+            'target' => 'Master Standar',
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', 'Standar perawatan dihapus.');
+    }
+}

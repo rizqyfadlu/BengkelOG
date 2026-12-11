@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lupa Kata Sandi — Bengkel OG</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+</head>
+<body class="flex min-h-screen items-center justify-center bg-[#F5F5F4] p-4 font-['Inter'] text-[#18181B] antialiased">
+    <div class="relative w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 md:p-8 shadow-sm">
+        <!-- Step 1: Input Email -->
+        <div id="forgotStep1">
+            <a href="{{ route('home') }}" class="inline-flex items-center gap-2.5">
+                <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+                    <rect width="32" height="32" rx="7" fill="#18181B" />
+                    <path d="M7.5 21a8.5 8.5 0 1 1 17 0" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" />
+                    <path d="M16 21l5-6.2" stroke="#D97706" stroke-width="2.4" stroke-linecap="round" />
+                    <circle cx="16" cy="21" r="1.8" fill="#D97706" />
+                </svg>
+                <span class="text-base font-bold tracking-tight">Bengkel <span class="text-[#D97706]">OG</span></span>
+            </a>
+
+            <h1 class="mt-5 text-xl font-bold">Lupa Kata Sandi</h1>
+            <p class="mt-1 text-sm text-[#71717A]">Masukkan email akun Anda untuk menerima tautan pengaturan ulang kata sandi.</p>
+
+            @if($errors->any())
+                <div class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-600">{{ $errors->first() }}</div>
+            @endif
+            <div id="forgotErr" class="mt-4 hidden rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-600"></div>
+
+            <form onsubmit="event.preventDefault(); sendForgotLink();" class="mt-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold">Email Terdaftar</label>
+                    <input type="email" id="resetEmail" required placeholder="nama@gmail.com"
+                        class="mt-1.5 w-full rounded-xl border border-[#D4D4D8] px-3.5 py-2.5 text-sm placeholder-[#A1A1AA] outline-none focus:border-[#D97706]">
+                </div>
+
+                <button type="submit" id="btnSendLink"
+                    class="w-full rounded-xl bg-[#D97706] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#B45309]">
+                    Verifikasi dengan link email
+                </button>
+            </form>
+
+            <p class="mt-5 text-center text-xs text-[#71717A]">
+                Ingat kata sandi Anda? <a href="{{ route('login') }}" class="font-semibold text-[#18181B] hover:underline">Kembali masuk</a>
+            </p>
+        </div>
+
+        <!-- Step 2: Layar "Tanggapi di Email" -->
+        <div id="forgotStep2" class="hidden text-center">
+            <button type="button" onclick="backToStep1()" class="absolute left-5 top-5 text-[#71717A] hover:text-[#18181B]" aria-label="Kembali">
+                <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+            </button>
+
+            <h2 class="mt-1 text-lg font-bold">Tanggapi di Email</h2>
+            <p class="mt-2 text-xs leading-relaxed text-[#71717A]">
+                Mohon tanggapi notifikasi yang dikirim melalui email ke<br>
+                <strong id="maskedEmailDisplay" class="mt-1 inline-block font-mono text-sm text-[#18181B]"></strong>
+            </p>
+
+            <div class="mx-auto my-6 grid size-20 place-items-center rounded-full bg-[#FEF3C7] text-[#B45309]">
+                <svg class="size-9" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+            </div>
+
+            <p id="forgotCountdown" class="text-xs text-[#71717A]">
+                Mohon menunggu <span id="forgotSec" class="font-mono font-bold text-[#DC2626]">60</span> detik sebelum mengirim ulang.
+            </p>
+            <button type="button" id="btnForgotResend" onclick="sendForgotLink()" class="hidden mt-2 text-xs font-semibold text-[#D97706] hover:underline">
+                Kirim ulang tautan email
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const EMAILJS_PUBLIC_KEY  = 'Jnk5SxTnSODIVKp2k';
+        const EMAILJS_SERVICE_ID  = 'service_4ccs6oo';
+        const EMAILJS_TEMPLATE_ID = 'template_3kcxdm5';
+
+        emailjs.init(EMAILJS_PUBLIC_KEY);
+        let timer = null;
+
+        function maskEmail(email) {
+            const [local, domain] = email.split('@');
+            if (!domain) return email;
+            return local.length > 2
+                ? local[0] + '*'.repeat(Math.max(4, local.length - 2)) + local[local.length - 1] + '@' + domain
+                : email;
+        }
+
+        async function makeToken(email) {
+            const enc = new TextEncoder();
+            const key = await crypto.subtle.importKey('raw', enc.encode(@json(config('app.key'))), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+            const sig = await crypto.subtle.sign('HMAC', key, enc.encode(email.toLowerCase()));
+            return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        function backToStep1() {
+            document.getElementById('forgotStep2').classList.add('hidden');
+            document.getElementById('forgotStep1').classList.remove('hidden');
+            if (timer) clearInterval(timer);
+        }
+
+        function startTimer() {
+            let s = 60;
+            const secEl = document.getElementById('forgotSec');
+            const pEl   = document.getElementById('forgotCountdown');
+            const bEl   = document.getElementById('btnForgotResend');
+
+            secEl.innerText = s;
+            pEl.classList.remove('hidden');
+            bEl.classList.add('hidden');
+
+            if (timer) clearInterval(timer);
+            timer = setInterval(() => {
+                s--;
+                secEl.innerText = s;
+                if (s <= 0) {
+                    clearInterval(timer);
+                    pEl.classList.add('hidden');
+                    bEl.classList.remove('hidden');
+                }
+            }, 1000);
+        }
+
+        async function sendForgotLink() {
+            const email = document.getElementById('resetEmail').value.trim();
+            if (!email) return;
+
+            const btn = document.getElementById('btnSendLink');
+            const err = document.getElementById('forgotErr');
+            err.classList.add('hidden');
+            btn.disabled = true;
+
+            const token = await makeToken(email);
+            const resetUrl = `${window.location.origin}/reset-password?email=${encodeURIComponent(email)}&token=${token}`;
+
+            emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+                to_email: email,
+                to_name: email,
+                reset_link: resetUrl,
+            }).then(() => {
+                btn.disabled = false;
+                document.getElementById('maskedEmailDisplay').innerText = maskEmail(email);
+                document.getElementById('forgotStep1').classList.add('hidden');
+                document.getElementById('forgotStep2').classList.remove('hidden');
+                startTimer();
+            }).catch(() => {
+                btn.disabled = false;
+                err.innerText = 'Gagal mengirim EmailJS. Pastikan konfigurasi EmailJS Anda benar.';
+                err.classList.remove('hidden');
+            });
+        }
+    </script>
+</body>
+</html>

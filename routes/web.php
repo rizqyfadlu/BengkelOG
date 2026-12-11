@@ -1,0 +1,61 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\OwnerController;
+
+// Halaman Utama Publik (Landing Page sebelum Login)
+Route::get('/', function () {
+    $standards = \App\Models\ServiceStandard::orderBy('id')->get();
+    return view('welcome', compact('standards'));
+})->name('home');
+
+// Saklar 2 Bahasa (ID / EN)
+Route::get('/lang/{locale}', [AuthController::class, 'switchLang'])->name('lang.switch');
+
+// Autentikasi Manual (Guest)
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login']);
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::get('/forgot-password', [AuthController::class, 'showForgot'])->name('password.request');
+});
+
+// Halaman Reset Password via Link EmailJS (Bisa dibuka Guest maupun User yang sedang Login)
+Route::get('/reset-password', [AuthController::class, 'showResetForm'])->name('password.reset.form');
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
+
+// Rute Terproteksi (Wajib Login)
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    // Dashboard User (Garasi & Jadwal Servis)
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::post('/vehicles', [DashboardController::class, 'storeVehicle'])->name('vehicles.store');
+    Route::post('/vehicles/{vehicle}/odometer', [DashboardController::class, 'updateOdometer'])->name('vehicles.odometer');
+    Route::post('/vehicles/{vehicle}/fuel', [DashboardController::class, 'storeFuel'])->name('vehicles.fuel');
+    Route::post('/reminders/{reminder}/complete', [DashboardController::class, 'completeReminder'])->name('reminders.complete');
+
+    // Profil & Buku Servis Cetak
+    Route::get('/profile', [DashboardController::class, 'profile'])->name('profile');
+    Route::post('/profile', [DashboardController::class, 'updateProfile'])->name('profile.update');
+    Route::get('/logbook/print', [DashboardController::class, 'printLogbook'])->name('logbook.print');
+
+    // Panel Admin (Khusus Admin & Owner)
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('/', [AdminController::class, 'index'])->name('index');
+        Route::post('/standards', [AdminController::class, 'storeStandard'])->name('standards.store');
+        Route::put('/standards/{standard}', [AdminController::class, 'updateStandard'])->name('standards.update');
+        Route::delete('/standards/{standard}', [AdminController::class, 'destroyStandard'])->name('standards.destroy');
+    });
+
+    // Panel Owner / CEO (Khusus Role Owner)
+    Route::prefix('owner')->name('owner.')->group(function () {
+        Route::get('/', [OwnerController::class, 'index'])->name('index');
+        Route::post('/broadcast', [OwnerController::class, 'sendBroadcast'])->name('broadcast');
+        Route::post('/users/{user}/role', [OwnerController::class, 'updateRole'])->name('users.role');
+    });
+});
