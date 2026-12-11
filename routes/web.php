@@ -7,6 +7,12 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\OwnerController;
 use App\Models\ExecutiveBroadcast;
 
+// Halaman Utama Publik
+Route::get('/', function () {
+    $standards = \App\Models\ServiceStandard::orderBy('id')->get();
+    return view('welcome', compact('standards'));
+})->name('home');
+
 // Sajikan Logo & Favicon langsung dari folder public/ untuk Vercel
 Route::get('/logo-bengkelog.png', function () {
     return response()->file(public_path('logo-bengkelog.png'), [
@@ -21,12 +27,6 @@ Route::get('/favicon.png', function () {
         'Cache-Control' => 'public, max-age=86400',
     ]);
 });
-
-// Halaman Utama Publik
-Route::get('/', function () {
-    $standards = \App\Models\ServiceStandard::orderBy('id')->get();
-    return view('welcome', compact('standards'));
-})->name('home');
 
 // Saklar 2 Bahasa (ID / EN)
 Route::get('/lang/{locale}', [AuthController::class, 'switchLang'])->name('lang.switch');
@@ -90,8 +90,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/broadcast/stop', [OwnerController::class, 'stopBroadcast'])->name('broadcast.stop');
         Route::post('/users/{user}/role', [OwnerController::class, 'updateRole'])->name('users.role');
         Route::delete('/users/{user}', [OwnerController::class, 'destroyUser'])->name('users.destroy');
+        Route::delete('/vehicles/{vehicle}', [OwnerController::class, 'destroyVehicle'])->name('vehicles.destroy');
         Route::delete('/audit-logs/{auditLog}', [OwnerController::class, 'destroyAuditLog'])->name('audit-logs.destroy');
         Route::delete('/audit-logs', [OwnerController::class, 'clearAuditLogs'])->name('audit-logs.clear');
-        Route::delete('/vehicles/{vehicle}', [OwnerController::class, 'destroyVehicle'])->name('vehicles.destroy');
     });
 });
