@@ -43,11 +43,11 @@
     <style>
         .tnum { font-variant-numeric: tabular-nums; }
         @keyframes buzz {
-            0%, 100% { transform: translateX(0); }
-            20%, 60% { transform: translateX(-3px); }
-            40%, 80% { transform: translateX(3px); }
-        }
-        .buzz { animation: buzz 90ms linear 3; }
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+}
+.buzz { animation: buzz 110ms linear 8; }
         @media print {
             .no-print { display: none !important; }
             body { background: #FFFFFF !important; }
@@ -90,7 +90,7 @@
     });
     function triggerVibrate(elId) {
         if (navigator.vibrate) {
-            navigator.vibrate([150, 70, 150, 70, 250]);
+            navigator.vibrate([700, 200, 700, 200, 900, 200, 900]);
         }
         if (elId) {
             const el = document.getElementById(elId);

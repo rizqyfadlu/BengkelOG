@@ -4,7 +4,6 @@
 @section('content')
 @php
     $lang = session('locale', 'id');
-    // Sensor email: fadluramadhanu@gmail.com -> f************u@gmail.com
     [$localPart, $domainPart] = explode('@', $user->email);
     $maskedEmail = strlen($localPart) > 2
         ? substr($localPart, 0, 1) . str_repeat('*', max(4, strlen($localPart) - 2)) . substr($localPart, -1) . '@' . $domainPart
@@ -14,7 +13,7 @@
 <div class="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
     <div>
         <h1 class="text-xl font-semibold tracking-tight md:text-2xl">{{ $lang === 'id' ? 'Profil & Keamanan Akun' : 'Profile & Account Security' }}</h1>
-        <p class="mt-1 text-sm text-muted">{{ $lang === 'id' ? 'Kelola informasi pribadi, bengkel langganan, dan keamanan kata sandi Anda.' : 'Manage personal details, favorite workshop, and password security.' }}</p>
+        <p class="mt-1 text-sm text-muted">{{ $lang === 'id' ? 'Kelola informasi pribadi, bengkel langganan, notifikasi getar, dan keamanan kata sandi Anda.' : 'Manage personal details, favorite workshop, vibration alerts, and password security.' }}</p>
     </div>
 
     <!-- Form Data Profil & Bengkel Langganan -->
@@ -33,10 +32,13 @@
                 <label class="block text-xs font-medium text-ink-2">No. WhatsApp</label>
                 <input type="text" name="phone" value="{{ old('phone', $user->phone) }}" placeholder="0812 xxxx xxxx" class="mt-1.5 w-full rounded-lg border border-line-strong px-3.5 py-2 text-sm outline-none focus:border-amber">
             </div>
-            <div>
-                <label class="block text-xs font-medium text-ink-2">Role Akses</label>
-                <input type="text" value="{{ strtoupper($user->role) }}" disabled class="mt-1.5 w-full rounded-lg border border-line bg-sunken px-3.5 py-2 font-mono text-xs font-semibold text-ink">
-            </div>
+
+            @if($user->role === 'owner')
+                <div>
+                    <label class="block text-xs font-medium text-ink-2">Role Akses</label>
+                    <input type="text" value="{{ strtoupper($user->role) }}" disabled class="mt-1.5 w-full rounded-lg border border-line bg-sunken px-3.5 py-2 font-mono text-xs font-semibold text-ink">
+                </div>
+            @endif
         </div>
 
         <div class="grid gap-4 p-5 md:grid-cols-2 md:p-6">
@@ -54,6 +56,24 @@
             </div>
         </div>
 
+        <!-- Pengaturan Getaran & Alarm Pengingat Oli -->
+        <div class="flex flex-wrap items-center justify-between gap-4 p-5 md:p-6">
+            <div>
+                <h2 class="text-sm font-semibold">{{ $lang === 'id' ? 'Getaran Panjang & Alarm Pengingat Oli' : 'Strong Vibration & Oil Alert Alarm' }}</h2>
+                <p class="mt-0.5 text-xs text-muted">{{ $lang === 'id' ? 'Aktifkan getaran perangkat, suara alarm, dan notifikasi pop-up saat jadwal ganti oli jatuh tempo.' : 'Enable strong device vibration, chime alert, and pop-up notification when oil change is due.' }}</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <button type="button" onclick="fireHeavyVibrationAndNotif('Tes Notifikasi Bengkel OG', 'Contoh getaran kuat & pengingat jadwal ganti oli!')"
+                    class="rounded-lg border border-line-strong bg-sunken px-3 py-1.5 text-xs font-medium text-ink hover:bg-canvas">
+                    {{ $lang === 'id' ? 'Tes Getar & Suara' : 'Test Alert' }}
+                </button>
+                <label class="inline-flex cursor-pointer items-center gap-2">
+                    <input type="checkbox" name="vibration_enabled" value="1" {{ $user->vibration_enabled ? 'checked' : '' }} class="size-4 rounded border-line-strong accent-amber">
+                    <span class="text-xs font-semibold text-ink">{{ $lang === 'id' ? 'Aktif' : 'Enabled' }}</span>
+                </label>
+            </div>
+        </div>
+
         <div class="flex justify-end bg-sunken px-5 py-3.5 md:px-6">
             <button type="submit" class="rounded-lg bg-amber px-4 py-2 text-sm font-medium text-white hover:bg-amber-dark">
                 {{ $lang === 'id' ? 'Simpan Profil' : 'Save Profile' }}
@@ -61,7 +81,7 @@
         </div>
     </form>
 
-    <!-- Bagian Ubah Password (Dari dalam menu setelah login -> Verifikasi Link EmailJS) -->
+    <!-- Bagian Ubah Password -->
     <section class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-paper p-5 md:p-6">
         <div>
             <h2 class="text-sm font-semibold">{{ $lang === 'id' ? 'Ubah Kata Sandi Akun' : 'Change Account Password' }}</h2>
@@ -73,14 +93,13 @@
     </section>
 </div>
 
-<!-- Modal Verifikasi Identitas & Tanggapi di Email (Gaya Gambar Contoh Kau) -->
+<!-- Modal Verifikasi Identitas & Tanggapi di Email -->
 <div id="verifyEmailModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/55 p-4">
     <div class="relative w-full max-w-md rounded-2xl border border-line bg-paper p-6 md:p-8 shadow-lg text-center">
         <button type="button" onclick="closeVerifyModal()" class="absolute left-5 top-5 text-muted hover:text-ink" aria-label="Kembali">
             <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
         </button>
 
-        <!-- Step 1: Layar Tameng Verifikasi Identitas -->
         <div id="verifyStep1">
             <div class="mx-auto mt-2 grid size-14 place-items-center rounded-full bg-amber-soft text-amber-dark">
                 <svg class="size-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -99,7 +118,6 @@
             </button>
         </div>
 
-        <!-- Step 2: Layar "Tanggapi di Email" + Countdown 60 Detik -->
         <div id="verifyStep2" class="hidden">
             <h3 class="mt-1 text-lg font-bold text-ink">Tanggapi di Email</h3>
             <p class="mt-2 text-xs leading-relaxed text-muted">

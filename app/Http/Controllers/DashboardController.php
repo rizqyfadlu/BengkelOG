@@ -13,83 +13,87 @@ use App\Models\FuelLog;
 class DashboardController extends Controller
 {
     public function index(Request $request)
-{
-    $user = auth()->user();
-    $vehicles = $user->vehicles()->with(['reminders.standard', 'serviceLogs', 'fuelLogs'])->get();
-    $activeVehicle = $vehicles->firstWhere('id', $request->vehicle_id) ?? $vehicles->first();
+    {
+        $user = auth()->user();
+        $vehicles = $user->vehicles()->with(['reminders.standard', 'serviceLogs', 'fuelLogs'])->get();
+        $activeVehicle = $vehicles->firstWhere('id', $request->vehicle_id) ?? $vehicles->first();
 
-    $monthlySpend = ServiceLog::whereIn('vehicle_id', $vehicles->pluck('id'))
-        ->whereMonth('service_date', now()->month)
-        ->whereYear('service_date', now()->year)
-        ->sum('cost');
+        $monthlySpend = ServiceLog::whereIn('vehicle_id', $vehicles->pluck('id'))
+            ->whereMonth('service_date', now()->month)
+            ->whereYear('service_date', now()->year)
+            ->sum('cost');
 
-    $monthlyFuelSpend = FuelLog::whereIn('vehicle_id', $vehicles->pluck('id'))
-        ->whereMonth('fill_date', now()->month)
-        ->whereYear('fill_date', now()->year)
-        ->sum('total_price');
+        $monthlyFuelSpend = FuelLog::whereIn('vehicle_id', $vehicles->pluck('id'))
+            ->whereMonth('fill_date', now()->month)
+            ->whereYear('fill_date', now()->year)
+            ->sum('total_price');
 
-    $broadcast = ExecutiveBroadcast::where('is_active', true)->latest()->first();
-    $overdueCount = $activeVehicle ? $activeVehicle->reminders->where('status', 'jatuh_tempo')->count() : 0;
+        $broadcast = ExecutiveBroadcast::where('is_active', true)->latest()->first();
+        $overdueCount = $activeVehicle ? $activeVehicle->reminders->where('status', 'jatuh_tempo')->count() : 0;
 
-    return view('dashboard.index', compact(
-        'user', 'vehicles', 'activeVehicle', 'monthlySpend', 'monthlyFuelSpend', 'broadcast', 'overdueCount'
-    ));
-}
+        return view('dashboard.index', compact(
+            'user', 'vehicles', 'activeVehicle', 'monthlySpend', 'monthlyFuelSpend', 'broadcast', 'overdueCount'
+        ));
+    }
 
-public function storeVehicle(Request $request)
-{
-    $data = $request->validate([
-        'vehicle_type' => 'required|in:motor,mobil',
-        'brand_model' => 'required|string|max:100',
-        'plate_number' => 'required|string|max:20',
-        'year' => 'nullable|integer',
-        'stnk_due_date' => 'nullable|date',
-        'plate_due_date' => 'nullable|date',
-        'current_odometer' => 'required|integer|min:0',
-        'daily_km' => 'required|integer|min:1',
-        'specs_note' => 'nullable|string|max:255',
-    ]);
-
-    $vehicle = auth()->user()->vehicles()->create($data);
-
-    $standards = ServiceStandard::whereIn('vehicle_type', [$data['vehicle_type'], 'semua'])->get();
-    foreach ($standards as $std) {
-        VehicleReminder::create([
-            'vehicle_id' => $vehicle->id,
-            'service_standard_id' => $std->id,
-            'last_service_km' => $data['current_odometer'],
-            'last_service_date' => now(),
-            'next_service_km' => $std->interval_km ? $data['current_odometer'] + $std->interval_km : null,
-            'next_service_date' => $std->interval_months ? now()->addMonths($std->interval_months) : null,
-            'status' => 'aman',
+    public function storeVehicle(Request $request)
+    {
+        $data = $request->validate([
+            'vehicle_type' => 'required|in:motor,mobil',
+            'brand_model' => 'required|string|max:100',
+            'plate_number' => 'required|string|max:20',
+            'year' => 'nullable|integer',
+            'stnk_due_date' => 'nullable|date',
+            'plate_due_date' => 'nullable|date',
+            'current_odometer' => 'required|integer|min:0',
+            'daily_km' => 'required|integer|min:1',
+            'specs_note' => 'nullable|string|max:255',
         ]);
+
+        $vehicle = auth()->user()->vehicles()->create($data);
+
+        $standards = ServiceStandard::whereIn('vehicle_type', [$data['vehicle_type'], 'semua'])->get();
+        foreach ($standards as $std) {
+            VehicleReminder::create([
+                'vehicle_id' => $vehicle->id,
+                'service_standard_id' => $std->id,
+                'last_service_km' => $data['current_odometer'],
+                'last_service_date' => now(),
+                'next_service_km' => $std->interval_km ? $data['current_odometer'] + $std->interval_km : null,
+                'next_service_date' => $std->interval_months ? now()->addMonths($std->interval_months) : null,
+                'status' => 'aman',
+            ]);
+        }
+
+        return redirect()->route('dashboard', ['vehicle_id' => $vehicle->id])
+            ->with('success', 'Kendaraan & masa berlaku STNK berhasil ditambahkan ke garasi!');
     }
 
-    return redirect()->route('dashboard', ['vehicle_id' => $vehicle->id])
-        ->with('success', 'Kendaraan & masa berlaku STNK berhasil ditambahkan ke garasi!');
-}
+    public function storeFuel(Request $request, Vehicle $vehicle)
+    {
+        abort_if($vehicle->user_id !== auth()->id(), 403);
 
-public function storeFuel(Request $request, Vehicle $vehicle)
-{
-    abort_if($vehicle->user_id !== auth()->id(), 403);
+        $data = $request->validate([
+            'fill_date' => 'required|date',
+            'odometer' => 'required|integer|min:' . $vehicle->current_odometer,
+            'liters' => 'required|numeric|min:0.1',
+            'total_price' => 'required|integer|min:1000',
+            'fuel_type' => 'required|string|max:50',
+        ]);
 
-    $data = $request->validate([
-        'fill_date' => 'required|date',
-        'odometer' => 'required|integer|min:' . $vehicle->current_odometer,
-        'liters' => 'required|numeric|min:0.1',
-        'total_price' => 'required|integer|min:1000',
-        'fuel_type' => 'required|string|max:50',
-    ]);
+        $vehicle->fuelLogs()->create($data);
 
-    $vehicle->fuelLogs()->create($data);
+        if ($data['odometer'] > $vehicle->current_odometer) {
+            $vehicle->update(['current_odometer' => $data['odometer']]);
+            $this->recalculateReminders($vehicle, $data['odometer']);
+        }
 
-    // Sekaligus update odometer kendaraan jika odometer isi bensin lebih baru
-    if ($data['odometer'] > $vehicle->current_odometer) {
-        $vehicle->update(['current_odometer' => $data['odometer']]);
+        $hasOverdue = $vehicle->reminders()->where('status', 'jatuh_tempo')->exists();
+
+        return back()
+            ->with('success', 'Catatan pengisian BBM disimpan & konsumsi KM/L dihitung ulang!')
+            ->with('oil_due_alert', $hasOverdue);
     }
-
-    return back()->with('success', 'Catatan pengisian BBM disimpan & konsumsi KM/L dihitung ulang!');
-}
 
     public function updateOdometer(Request $request, Vehicle $vehicle)
     {
@@ -100,11 +104,20 @@ public function storeFuel(Request $request, Vehicle $vehicle)
         ]);
 
         $vehicle->update(['current_odometer' => $data['current_odometer']]);
+        $this->recalculateReminders($vehicle, $data['current_odometer']);
 
-        // Evaluasi ulang status semua pengingat berdasarkan odometer baru
+        $hasOverdue = $vehicle->reminders()->where('status', 'jatuh_tempo')->exists();
+
+        return back()
+            ->with('success', 'Odometer diperbarui! Status komponen telah dihitung ulang.')
+            ->with('oil_due_alert', $hasOverdue);
+    }
+
+    private function recalculateReminders(Vehicle $vehicle, int $currentOdometer): void
+    {
         foreach ($vehicle->reminders as $reminder) {
             if ($reminder->next_service_km) {
-                $remaining = $reminder->next_service_km - $data['current_odometer'];
+                $remaining = $reminder->next_service_km - $currentOdometer;
                 if ($remaining <= 0) {
                     $reminder->update(['status' => 'jatuh_tempo']);
                 } elseif ($remaining <= 500) {
@@ -114,8 +127,6 @@ public function storeFuel(Request $request, Vehicle $vehicle)
                 }
             }
         }
-
-        return back()->with('success', 'Odometer diperbarui! Status komponen telah dihitung ulang.');
     }
 
     public function completeReminder(Request $request, VehicleReminder $reminder)
@@ -129,7 +140,6 @@ public function storeFuel(Request $request, Vehicle $vehicle)
             'notes' => 'nullable|string|max:255',
         ]);
 
-        // Simpan ke riwayat pengeluaran (Logbook)
         ServiceLog::create([
             'vehicle_id' => $vehicle->id,
             'service_standard_id' => $reminder->service_standard_id,
@@ -141,7 +151,6 @@ public function storeFuel(Request $request, Vehicle $vehicle)
             'notes' => $data['notes'],
         ]);
 
-        // Reset jadwal berikutnya
         $std = $reminder->standard;
         $reminder->update([
             'last_service_km' => $vehicle->current_odometer,
