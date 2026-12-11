@@ -31,58 +31,72 @@
                 </div>
 
                 @auth
-                    <a href="{{ route('dashboard') }}" class="hidden sm:inline-flex rounded-xl bg-[#D97706] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#B45309]">
-                        Buka Garasi
-                    </a>
-
-                    <!-- Dropdown Akun Standby -->
+                    <!-- Dropdown Akun Identik dengan Dashboard -->
                     <div class="relative" id="homeAccountMenu">
                         <button type="button" onclick="document.getElementById('homeDropdown').classList.toggle('hidden')"
-                            class="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-sm font-semibold text-[#18181B] shadow-sm hover:bg-[#F5F5F4]">
-                            <span class="max-w-[110px] truncate">{{ Auth::user()->name }}</span>
+                            class="flex items-center gap-2.5 rounded-full border border-[#E5E7EB] bg-white py-1.5 pl-2 pr-3.5 text-sm font-semibold text-[#18181B] transition-colors hover:bg-[#FAFAF9]">
+                            <span class="flex size-7 items-center justify-center rounded-full bg-[#18181B] text-xs font-bold uppercase text-white">
+                                {{ substr(Auth::user()->name, 0, 1) }}
+                            </span>
+                            <span class="max-w-[100px] truncate">{{ Auth::user()->name }}</span>
                             @if(Auth::user()->role !== 'user')
-                                <span class="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#B45309]">
+                                <span class="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-['JetBrains_Mono'] text-[10px] font-bold uppercase text-[#B45309]">
                                     {{ Auth::user()->role }}
                                 </span>
                             @endif
                             <svg class="size-4 text-[#71717A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                             </svg>
                         </button>
 
-                        <div id="homeDropdown" class="absolute right-0 z-50 mt-2 hidden w-56 rounded-2xl border border-[#E5E7EB] bg-white p-1.5 shadow-lg">
-                            <div class="border-b border-[#F4F4F5] px-3 py-2">
-                                <p class="truncate text-xs font-semibold text-[#18181B]">{{ Auth::user()->name }}</p>
-                                <p class="truncate text-[11px] text-[#71717A]">{{ Auth::user()->email }}</p>
+                        <div id="homeDropdown" class="absolute right-0 z-50 mt-2 hidden w-64 rounded-2xl border border-[#E5E7EB] bg-white py-2 shadow-lg">
+                            <!-- Info Profil Atas -->
+                            <div class="flex items-center gap-3 border-b border-[#F4F4F5] px-4 py-3">
+                                <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-sm font-bold uppercase text-white">
+                                    {{ substr(Auth::user()->name, 0, 1) }}
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <p class="truncate text-sm font-bold text-[#18181B]">{{ Auth::user()->name }}</p>
+                                        @if(Auth::user()->role !== 'user')
+                                            <span class="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-['JetBrains_Mono'] text-[10px] font-bold uppercase text-[#B45309]">
+                                                {{ Auth::user()->role }}
+                                            </span>
+                                        @endif
+                                    </div>
+                                    <p class="truncate text-xs text-[#71717A]">{{ Auth::user()->email }}</p>
+                                </div>
                             </div>
 
-                            <a href="{{ route('dashboard') }}" class="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[#18181B] hover:bg-[#F5F5F4]">
-                                Garasi & Buku Servis
-                            </a>
-                            <a href="{{ route('profile') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[#18181B] hover:bg-[#F5F5F4]">
-                                Pengaturan Profil
-                            </a>
-                            <a href="{{ route('logbook.print') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[#18181B] hover:bg-[#F5F5F4]">
-                                Cetak Buku Servis
-                            </a>
-
-                            @if(in_array(Auth::user()->role, ['admin', 'owner']))
-                                <a href="{{ route('admin.index') }}" class="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#D97706] hover:bg-[#FFFBEB]">
-                                    <span>Panel Admin</span>
-                                    <span class="text-[10px]">PIN</span>
+                            <!-- Menu Navigasi -->
+                            <div class="py-1.5 text-sm">
+                                <a href="{{ route('dashboard') }}" class="block px-4 py-2 font-medium text-[#3F3F46] hover:bg-[#F5F5F4] hover:text-[#18181B]">
+                                    Garasi & Jadwal Servis
                                 </a>
-                            @endif
-
-                            @if(Auth::user()->role === 'owner')
-                                <a href="{{ route('owner.index') }}" class="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#B45309] hover:bg-[#FFFBEB]">
-                                    <span>Panel Owner</span>
-                                    <span class="text-[10px]">PIN</span>
+                                <a href="{{ route('logbook.print') }}" class="block px-4 py-2 font-medium text-[#3F3F46] hover:bg-[#F5F5F4] hover:text-[#18181B]">
+                                    Cetak Buku Servis
                                 </a>
-                            @endif
+                                <a href="{{ route('profile') }}" class="block px-4 py-2 font-medium text-[#3F3F46] hover:bg-[#F5F5F4] hover:text-[#18181B]">
+                                    Profil & Pengaturan
+                                </a>
 
-                            <form method="POST" action="{{ route('logout') }}" class="mt-1 border-t border-[#F4F4F5] pt-1">
+                                @if(Auth::user()->role === 'owner')
+                                    <a href="{{ route('owner.index') }}" class="block px-4 py-2 font-semibold text-[#B45309] hover:bg-[#FFFBEB]">
+                                        Ruang Owner / CEO
+                                    </a>
+                                @endif
+
+                                @if(in_array(Auth::user()->role, ['admin', 'owner']))
+                                    <a href="{{ route('admin.index') }}" class="block px-4 py-2 font-semibold text-[#18181B] hover:bg-[#F5F5F4]">
+                                        Panel Admin Bengkel
+                                    </a>
+                                @endif
+                            </div>
+
+                            <!-- Tombol Keluar -->
+                            <form method="POST" action="{{ route('logout') }}" class="border-t border-[#F4F4F5] pt-1.5">
                                 @csrf
-                                <button type="submit" class="w-full rounded-xl px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50">
+                                <button type="submit" class="block w-full px-4 py-2 text-left text-sm font-semibold text-red-600 hover:bg-red-50">
                                     Keluar
                                 </button>
                             </form>
@@ -206,24 +220,98 @@
         </section>
     </main>
 
-    <footer class="mt-16 border-t border-[#E5E7EB] bg-white">
-        <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 text-xs text-[#71717A] sm:flex-row">
-            <div class="flex items-center gap-2">
-                <span class="font-bold text-[#18181B]">Bengkel <span class="text-[#D97706]">OG</span></span>
-                <span>— Logbook Perawatan, Pajak STNK & Konsumsi BBM Kendaraan.</span>
+    <footer class="mt-20 border-t border-[#E5E7EB] bg-[#18181B] text-[#A1A1AA]">
+    <div class="mx-auto max-w-6xl px-4 py-12 md:px-6">
+        <div class="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr]">
+            <!-- Kolom 1: Brand & Deskripsi -->
+            <div>
+                <a href="{{ route('home') }}" class="inline-flex items-center gap-2.5">
+                    <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+                        <rect width="32" height="32" rx="7" fill="#27272A" />
+                        <path d="M7.5 21a8.5 8.5 0 1 1 17 0" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" />
+                        <path d="M16 21l5-6.2" stroke="#D97706" stroke-width="2.4" stroke-linecap="round" />
+                        <circle cx="16" cy="21" r="1.8" fill="#D97706" />
+                    </svg>
+                    <span class="text-base font-bold tracking-tight text-white">Bengkel <span class="text-[#D97706]">OG</span></span>
+                </a>
+                <p class="mt-3 max-w-sm text-xs leading-relaxed text-[#A1A1AA]">
+                    {{ $lang === 'id'
+                        ? 'Buku saku perawatan kendaraan digital untuk memantau jadwal ganti oli, masa berlaku pajak STNK, riwayat odometer, dan efisiensi konsumsi BBM harian.'
+                        : 'Digital vehicle maintenance logbook to track oil change schedules, registration tax countdowns, odometer history, and daily fuel efficiency.' }}
+                </p>
+                <div class="mt-4 inline-flex items-center gap-2 rounded-md border border-[#27272A] bg-[#27272A]/60 px-2.5 py-1 font-['JetBrains_Mono'] text-[11px] text-[#E4E4E7]">
+                    <span class="size-2 rounded-full bg-emerald-500"></span>
+                    <span>MOTOR & MOBIL LOGBOOK</span>
+                </div>
             </div>
-            <div class="flex items-center gap-5">
-                <a href="#tabel-acuan" class="hover:text-[#18181B]">Standar Interval</a>
-                @auth
-                    <a href="{{ route('dashboard') }}" class="hover:text-[#18181B]">Garasi Saya</a>
-                @else
-                    <a href="{{ route('login') }}" class="hover:text-[#18181B]">Masuk</a>
-                    <a href="{{ route('register') }}" class="hover:text-[#18181B]">Daftar Akun</a>
-                @endauth
-                <span>&copy; {{ date('Y') }} Bengkel OG</span>
+
+            <!-- Kolom 2: Navigasi -->
+            <div>
+                <h3 class="font-['JetBrains_Mono'] text-xs font-semibold uppercase tracking-wider text-white">
+                    {{ $lang === 'id' ? 'Navigasi' : 'Navigation' }}
+                </h3>
+                <ul class="mt-3.5 space-y-2.5 text-xs">
+                    <li>
+                        <a href="{{ route('home') }}" class="transition-colors hover:text-white">
+                            {{ $lang === 'id' ? 'Beranda & Simulator' : 'Home & Simulator' }}
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#tabel-acuan" class="transition-colors hover:text-white">
+                            {{ $lang === 'id' ? 'Tabel Standar Interval' : 'Standard Interval Table' }}
+                        </a>
+                    </li>
+                    @auth
+                        <li>
+                            <a href="{{ route('dashboard') }}" class="transition-colors hover:text-[#D97706]">
+                                {{ $lang === 'id' ? 'Garasi & Jadwal Servis' : 'Garage & Service Schedule' }}
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('logbook.print') }}" class="transition-colors hover:text-white">
+                                {{ $lang === 'id' ? 'Cetak Buku Servis' : 'Print Service Logbook' }}
+                            </a>
+                        </li>
+                    @else
+                        <li>
+                            <a href="{{ route('login') }}" class="transition-colors hover:text-white">
+                                {{ $lang === 'id' ? 'Masuk ke Akun' : 'Sign In' }}
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('register') }}" class="transition-colors hover:text-[#D97706]">
+                                {{ $lang === 'id' ? 'Daftar Akun Baru' : 'Create Account' }}
+                            </a>
+                        </li>
+                    @endauth
+                </ul>
+            </div>
+
+            <!-- Kolom 3: Fitur Utama -->
+            <div>
+                <h3 class="font-['JetBrains_Mono'] text-xs font-semibold uppercase tracking-wider text-white">
+                    {{ $lang === 'id' ? 'Modul Sistem' : 'System Modules' }}
+                </h3>
+                <ul class="mt-3.5 space-y-2.5 text-xs text-[#A1A1AA]">
+                    <li>• Prediksi Jadwal Servis Otomatis</li>
+                    <li>• Kalkulator Rasio BBM (KM/Liter)</li>
+                    <li>• Pengingat Pajak STNK & Plat 5 Tahunan</li>
+                    <li>• Tombol Darurat SOS Bengkel Terdekat</li>
+                </ul>
             </div>
         </div>
-    </footer>
+
+        <!-- Baris Bawah Copyright -->
+        <div class="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[#27272A] pt-6 text-xs text-[#71717A] sm:flex-row">
+            <p>&copy; {{ date('Y') }} <span class="font-semibold text-[#E4E4E7]">Bengkel OG</span>. {{ $lang === 'id' ? 'Seluruh hak cipta dilindungi.' : 'All rights reserved.' }}</p>
+            <div class="flex items-center gap-4 font-['JetBrains_Mono'] text-[11px]">
+                <a href="{{ route('lang.switch', 'id') }}" class="{{ $lang === 'id' ? 'text-[#D97706] font-semibold' : 'hover:text-white' }}">Bahasa Indonesia</a>
+                <span>•</span>
+                <a href="{{ route('lang.switch', 'en') }}" class="{{ $lang === 'en' ? 'text-[#D97706] font-semibold' : 'hover:text-white' }}">English</a>
+            </div>
+        </div>
+    </div>
+</footer>
 
     <script>
         let simType = 'motor';
