@@ -66,23 +66,35 @@
                         title="Intip / Sembunyikan Kata Sandi"
                         class="og-eye-btn absolute inset-y-0 right-1.5 my-auto flex size-8 items-center justify-center rounded-lg text-[#71717A] transition-colors hover:bg-[#F5F5F4] hover:text-[#18181B]">
                         <svg class="size-5" viewBox="0 0 24 24" fill="none">
-                            <!-- Kelopak Mata / Busur Speedometer -->
                             <path d="M2.5 12C4.8 7.5 8.2 5.5 12 5.5C15.8 5.5 19.2 7.5 21.5 12C19.2 16.5 15.8 18.5 12 18.5C8.2 18.5 4.8 16.5 2.5 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                            <!-- Pupil & Jarum Gauge Unik -->
                             <circle class="pupil" cx="12" cy="12" r="2.7" fill="#18181B"/>
                             <path d="M12 12L14.2 9.8" stroke="#D97706" stroke-width="1.6" stroke-linecap="round"/>
-                            <!-- Garis Kelopak Tertutup -->
                             <path class="lid" d="M4 20L20 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
                         </svg>
                     </button>
                 </div>
 
                 <div class="mt-2.5 flex items-center justify-between">
-                    <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-[#3F3F46] select-none">
-                        <input type="checkbox" name="remember" value="1" {{ old('remember') ? 'checked' : '' }}
-                            class="size-3.5 rounded border-[#D4D4D8] accent-[#D97706]">
-                        <span>Ingat saya (Tetap login)</span>
-                    </label>
+                    <div class="flex items-center gap-1.5">
+                        <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-[#3F3F46] select-none">
+                            <input type="checkbox" name="remember" value="1" {{ old('remember') ? 'checked' : '' }}
+                                class="size-3.5 rounded border-[#D4D4D8] accent-[#D97706]">
+                            <span>Tetap login</span>
+                        </label>
+
+                        <!-- Ikon (?) dengan Balon Info saat Disentuh Mouse -->
+                        <div class="group relative inline-flex items-center">
+                            <button type="button" aria-label="Info Tetap Login"
+                                class="grid size-4 place-items-center rounded-full border border-[#A1A1AA] text-[10px] font-bold text-[#71717A] transition-colors group-hover:border-[#D97706] group-hover:text-[#D97706] focus:outline-none">
+                                ?
+                            </button>
+                            <div class="pointer-events-none invisible absolute left-1/2 top-full z-30 mt-2.5 w-64 -translate-x-1/2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-xs leading-relaxed text-[#3F3F46] opacity-0 shadow-lg transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                                <div class="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 border-l border-t border-[#E5E7EB] bg-white"></div>
+                                Jika dipilih, kamu akan tetap login di website <strong class="font-semibold text-[#18181B]">Bengkel OG</strong> setelah menutup tab browser.
+                            </div>
+                        </div>
+                    </div>
+
                     <a href="{{ route('password.request') }}" class="text-xs font-medium text-[#D97706] hover:underline">Lupa kata sandi?</a>
                 </div>
             </div>

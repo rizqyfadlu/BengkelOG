@@ -268,5 +268,24 @@
             </div>
         </section>
     </div>
+
+    @push('scripts')
+<script>
+    // Auto-Lock Ruang Owner jika tidak ada aktivitas (idle) selama 3 menit
+    let ownerIdleTimer;
+    function resetOwnerIdleTimer() {
+        clearTimeout(ownerIdleTimer);
+        ownerIdleTimer = setTimeout(() => {
+            window.location.reload();
+        }, 3 * 60 * 1000); // 3 menit
+    }
+
+    ['mousemove', 'mousedown', 'keypress', 'scroll', 'touchstart'].forEach(evt => {
+        document.addEventListener(evt, resetOwnerIdleTimer, { passive: true });
+    });
+    resetOwnerIdleTimer();
+</script>
+@endpush
+
 @endif
 @endsection

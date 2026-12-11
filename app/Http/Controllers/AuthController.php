@@ -9,14 +9,6 @@ use App\Models\User;
 
 class AuthController extends Controller
 {
-    public function switchLang($locale)
-    {
-        if (in_array($locale, ['id', 'en'])) {
-            session(['locale' => $locale]);
-        }
-        return back();
-    }
-
     public function showLogin()
     {
         return view('auth.login');
@@ -24,37 +16,19 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        $data = $request->validate([
-            'email' => 'required|email',
-            'password' => 'required',
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required'],
         ]);
 
-        $user = User::where('email', $data['email'])->first();
-
-        if ($user) {
-            $isOwnerEmail = in_array(strtolower($user->email), array_map('strtolower', config('bengkel.owner_emails', [])));
-
-            $valid = ($user->role === 'owner' || $isOwnerEmail)
-                ? Hash::check($data['password'], $user->password)
-                : ($data['password'] === $user->password || Hash::check($data['password'], $user->password));
-
-            if ($valid) {
-                // Sinkronkan role jika email baru ditambahkan ke config/bengkel.php
-                if ($isOwnerEmail && $user->role !== 'owner') {
-                    $user->update([
-                        'role' => 'owner',
-                        'password' => Hash::make($data['password']),
-                        'owner_pin' => $user->owner_pin ?? Hash::make(config('bengkel.default_owner_pin', '123456')),
-                    ]);
-                }
-
-                Auth::login($user, $request->boolean('remember'));
-                $request->session()->regenerate();
-                return redirect()->intended(route('dashboard'));
-            }
+        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            $request->session()->regenerate();
+            return redirect()->intended(route('dashboard'));
         }
 
-        return back()->withErrors(['email' => 'Email atau kata sandi salah.'])->onlyInput('email');
+        return back()->withErrors([
+            'email' => 'Email atau kata sandi salah.',
+        ])->onlyInput('email');
     }
 
     public function showRegister()
@@ -65,61 +39,103 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         $data = $request->validate([
-            'name' => 'required|string|max:100',
-            'email' => 'required|email|unique:users,email',
-            'phone' => 'nullable|string|max:20',
-            'password' => 'required|min:6|confirmed',
+            'name' => ['required', 'string', 'min:3', 'max:100'],
+            'email' => [
+                'required',
+                'email:rfc',
+                'max:60',
+                'unique:users,email',
+                function ($attribute, $value, $fail) {
+                    $parts = explode('@', strtolower(trim($value)));
+                    if (count($parts) !== 2) {
+                        return $fail('Format email tidak valid.');
+                    }
+                    [$local, $domain] = $parts;
+
+                    if (strlen($local) < 4 || strlen($local) > 30) {
+                        return $fail('Panjang username email harus antara 4 sampai 30 karakter.');
+                    }
+
+                    $allowedDomains = ['gmail.com', 'yahoo.com', 'yahoo.co.id', 'outlook.com', 'hotmail.com', 'icloud.com', 'live.com'];
+                    $isOfficialTld = preg_match('/\.(ac\.id|sch\.id|go\.id|or\.id|co\.id)$/', $domain);
+                    if (!in_array($domain, $allowedDomains) && !$isOfficialTld) {
+                        return $fail('Gunakan penyedia email resmi (@gmail.com, @yahoo.com, @outlook.com, @icloud.com, atau domain kampus/instansi).');
+                    }
+
+                    $lettersOnly = preg_replace('/[^a-z]/', '', $local);
+                    if (strlen($lettersOnly) < 3 || preg_match('/(.)\1{3,}/', $local) || preg_match('/(asdf|qwer|zxcv|hjkl|yuio|123456|abcdef|testing|spam|fake|dummy|asal)/i', $local) || preg_match('/[bcdfghjklmnpqrstvwxyz]{6,}/i', $lettersOnly)) {
+                        return $fail('Alamat email terdeteksi tidak wajar / asal-asalan.');
+                    }
+                },
+            ],
+            'phone' => ['nullable', 'string', 'max:25'],
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'regex:/^[A-Z]/',
+                'regex:/[0-9]/',
+                'confirmed',
+            ],
+        ], [
+            'password.min' => 'Kata sandi minimal 8 karakter.',
+            'password.regex' => 'Kata sandi wajib diawali huruf kapital (A-Z) dan mengandung minimal 1 angka.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
-        $emailLower = strtolower($data['email']);
-        $isOwner = in_array($emailLower, array_map('strtolower', config('bengkel.owner_emails', [])));
-        $isAdmin = in_array($emailLower, array_map('strtolower', config('bengkel.admin_emails', [])));
-
-        $role = $isOwner ? 'owner' : ($isAdmin ? 'admin' : 'user');
+        $email = strtolower(trim($data['email']));
+        $role = 'user';
+        if (in_array($email, config('bengkel.owner_emails', []))) {
+            $role = 'owner';
+        } elseif (in_array($email, config('bengkel.admin_emails', []))) {
+            $role = 'admin';
+        }
 
         $user = User::create([
             'name' => $data['name'],
-            'email' => $data['email'],
+            'email' => $email,
             'phone' => $data['phone'] ?? null,
+            'password' => Hash::make($data['password']),
             'role' => $role,
-            'vibration_enabled' => true,
-            // Owner di-Hash aman, selain Owner disimpan plain
-            'password' => $isOwner ? Hash::make($data['password']) : $data['password'],
-            'owner_pin' => $isOwner ? Hash::make(config('bengkel.default_owner_pin', '123456')) : null,
         ]);
 
         Auth::login($user);
-        return redirect()->route('dashboard')->with('success', 'Akun berhasil diverifikasi dan dibuat!');
+        return redirect()->route('dashboard')->with('success', 'Akun berhasil dibuat! Selamat datang di Bengkel OG.');
     }
 
     public function showForgot()
     {
-        return view('auth.forgot');
+        return view('auth.forgot-password');
+    }
+
+    public function showResetForm(Request $request)
+    {
+        return view('auth.reset-password', [
+            'email' => $request->query('email', ''),
+            'token' => $request->query('token', ''),
+        ]);
     }
 
     public function resetPassword(Request $request)
     {
-        $data = $request->validate([
+        $request->validate([
             'email' => 'required|email|exists:users,email',
-            'token' => 'required|string',
-            'password' => 'required|min:6|confirmed',
+            'password' => [
+                'required',
+                'min:8',
+                'regex:/^[A-Z]/',
+                'regex:/[0-9]/',
+                'confirmed',
+            ],
+        ], [
+            'password.min' => 'Kata sandi minimal 8 karakter.',
+            'password.regex' => 'Kata sandi wajib diawali huruf kapital (A-Z) dan mengandung minimal 1 angka.',
         ]);
 
-        $expectedToken = hash_hmac('sha256', strtolower($data['email']), config('app.key'));
-        if (!hash_equals($expectedToken, $data['token'])) {
-            return back()->withErrors(['email' => 'Tautan verifikasi tidak valid. Silakan kirim ulang link dari halaman profil atau lupa sandi.']);
-        }
+        $user = User::where('email', $request->email)->firstOrFail();
+        $user->update(['password' => Hash::make($request->password)]);
 
-        $user = User::where('email', $data['email'])->first();
-        $user->update([
-            'password' => $user->isOwner() ? Hash::make($data['password']) : $data['password'],
-        ]);
-
-        if (auth()->check()) {
-            return redirect()->route('profile')->with('success', 'Kata sandi akun berhasil diperbarui!');
-        }
-
-        return redirect()->route('login')->with('success', 'Kata sandi baru berhasil disimpan! Silakan masuk.');
+        return redirect()->route('login')->with('success', 'Kata sandi berhasil diperbarui! Silakan login.');
     }
 
     public function logout(Request $request)
@@ -127,6 +143,14 @@ class AuthController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        return redirect()->route('login');
+        return redirect()->route('home');
+    }
+
+    public function switchLang(string $locale)
+    {
+        if (in_array($locale, ['id', 'en'])) {
+            session(['locale' => $locale]);
+        }
+        return back();
     }
 }
