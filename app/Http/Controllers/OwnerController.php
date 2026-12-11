@@ -38,12 +38,28 @@ class OwnerController extends Controller
         return $request->ip() ?? '0.0.0.0';
     }
 
+    private function isPinAuthorized(): bool
+    {
+        $unlockedAt = session('owner_pin_unlocked_at');
+        if (!$unlockedAt) {
+            return false;
+        }
+        // Kedaluwarsa otomatis setelah 3 menit (180 detik)
+        if ((now()->timestamp - (int) $unlockedAt) > 180) {
+            session()->forget(['owner_pin_unlocked_at', 'owner_pin_once']);
+            return false;
+        }
+        return true;
+    }
+
     public function index()
     {
         $user = auth()->user();
         abort_unless($user->role === 'owner', 403);
 
-        if (!session('owner_pin_verified')) {
+        // Wajib baru saja melewati gerbang PIN (sekali buka). Jika di-reload, otomatis terkunci lagi!
+        if (!session()->pull('owner_pin_once') || !$this->isPinAuthorized()) {
+            session()->forget(['owner_pin_unlocked_at', 'owner_pin_once']);
             return view('owner.index', ['pinLocked' => true]);
         }
 
@@ -112,7 +128,10 @@ class OwnerController extends Controller
             return back()->withErrors(['pin' => 'PIN Keamanan Owner salah! Akses ditolak.']);
         }
 
-        session(['owner_pin_verified' => true]);
+        session([
+            'owner_pin_unlocked_at' => now()->timestamp,
+            'owner_pin_once' => true,
+        ]);
 
         AuditLog::create([
             'user_id' => $user->id,
@@ -127,20 +146,21 @@ class OwnerController extends Controller
     public function lockPin()
     {
         abort_unless(auth()->user()->role === 'owner', 403);
-        session()->forget('owner_pin_verified');
+        session()->forget(['owner_pin_unlocked_at', 'owner_pin_once']);
         return redirect()->route('owner.index')->with('success', 'Ruang Owner berhasil dikunci ulang.');
     }
 
     public function updatePin(Request $request)
     {
         $user = auth()->user();
-        abort_unless($user->role === 'owner' && session('owner_pin_verified'), 403);
+        abort_unless($user->role === 'owner' && $this->isPinAuthorized(), 403);
 
         $data = $request->validate([
             'new_pin' => 'required|digits_between:4,6|confirmed',
         ]);
 
         $user->update(['owner_pin' => Hash::make($data['new_pin'])]);
+        session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
         AuditLog::create([
             'user_id' => $user->id,
@@ -149,12 +169,12 @@ class OwnerController extends Controller
             'ip_address' => $this->getRealIp($request),
         ]);
 
-        return back()->with('success', 'PIN Keamanan Owner berhasil diperbarui!');
+        return redirect()->route('owner.index')->with('success', 'PIN Keamanan Owner berhasil diperbarui!');
     }
 
     public function sendBroadcast(Request $request)
     {
-        abort_unless(auth()->user()->role === 'owner' && session('owner_pin_verified'), 403);
+        abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);
 
         $data = $request->validate([
             'title' => 'required|string|max:120',
@@ -170,6 +190,8 @@ class OwnerController extends Controller
             'is_active' => true,
         ]);
 
+        session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
+
         AuditLog::create([
             'user_id' => auth()->id(),
             'action' => 'Mengirim Executive Broadcast Getar: ' . $data['title'],
@@ -177,14 +199,15 @@ class OwnerController extends Controller
             'ip_address' => $this->getRealIp($request),
         ]);
 
-        return back()->with('success', 'Executive Broadcast aktif & dikirim ke dashboard semua pengguna!');
+        return redirect()->route('owner.index')->with('success', 'Executive Broadcast aktif & dikirim ke dashboard semua pengguna!');
     }
 
     public function stopBroadcast(Request $request)
     {
-        abort_unless(auth()->user()->role === 'owner' && session('owner_pin_verified'), 403);
+        abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);
 
         ExecutiveBroadcast::where('is_active', true)->update(['is_active' => false]);
+        session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
         AuditLog::create([
             'user_id' => auth()->id(),
@@ -193,16 +216,17 @@ class OwnerController extends Controller
             'ip_address' => $this->getRealIp($request),
         ]);
 
-        return back()->with('success', 'Executive Broadcast berhasil dihentikan.');
+        return redirect()->route('owner.index')->with('success', 'Executive Broadcast berhasil dihentikan.');
     }
 
     public function updateRole(Request $request, User $user)
     {
-        abort_unless(auth()->user()->role === 'owner' && session('owner_pin_verified'), 403);
+        abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);
         abort_if($user->id === auth()->id(), 403);
 
         $data = $request->validate(['role' => 'required|in:user,admin']);
         $user->update(['role' => $data['role']]);
+        session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
         AuditLog::create([
             'user_id' => auth()->id(),
@@ -211,16 +235,17 @@ class OwnerController extends Controller
             'ip_address' => $this->getRealIp($request),
         ]);
 
-        return back()->with('success', "Role {$user->name} berhasil diubah menjadi {$data['role']}.");
+        return redirect()->route('owner.index')->with('success', "Role {$user->name} berhasil diubah menjadi {$data['role']}.");
     }
 
     public function destroyUser(Request $request, User $user)
     {
-        abort_unless(auth()->user()->role === 'owner' && session('owner_pin_verified'), 403);
+        abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);
         abort_if($user->id === auth()->id() || $user->role === 'owner', 403);
 
         $name = $user->name;
         $user->delete();
+        session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
         AuditLog::create([
             'user_id' => auth()->id(),
@@ -229,16 +254,17 @@ class OwnerController extends Controller
             'ip_address' => $this->getRealIp($request),
         ]);
 
-        return back()->with('success', "Akun {$name} berhasil dihapus permanen.");
+        return redirect()->route('owner.index')->with('success', "Akun {$name} berhasil dihapus permanen.");
     }
 
     public function destroyVehicle(Request $request, Vehicle $vehicle)
     {
-        abort_unless(auth()->user()->role === 'owner' && session('owner_pin_verified'), 403);
+        abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);
 
         $ownerName = $vehicle->user->name ?? 'User';
         $label = "{$vehicle->brand_model} ({$vehicle->plate_number})";
         $vehicle->delete();
+        session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
         AuditLog::create([
             'user_id' => auth()->id(),
@@ -247,22 +273,24 @@ class OwnerController extends Controller
             'ip_address' => $this->getRealIp($request),
         ]);
 
-        return back()->with('success', "Kendaraan {$label} milik {$ownerName} berhasil dihapus.");
+        return redirect()->route('owner.index')->with('success', "Kendaraan {$label} milik {$ownerName} berhasil dihapus.");
     }
 
     public function destroyAuditLog(AuditLog $auditLog)
     {
-        abort_unless(auth()->user()->role === 'owner' && session('owner_pin_verified'), 403);
+        abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);
         $auditLog->delete();
+        session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
-        return back()->with('success', '1 catatan audit log berhasil dihapus.');
+        return redirect()->route('owner.index')->with('success', '1 catatan audit log berhasil dihapus.');
     }
 
     public function clearAuditLogs()
     {
-        abort_unless(auth()->user()->role === 'owner' && session('owner_pin_verified'), 403);
+        abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);
         AuditLog::truncate();
+        session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
-        return back()->with('success', 'Seluruh catatan audit log berhasil dibersihkan.');
+        return redirect()->route('owner.index')->with('success', 'Seluruh catatan audit log berhasil dibersihkan.');
     }
 }
