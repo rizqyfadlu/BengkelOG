@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Buat Akun Baru Bengkel OG</title>
+    <title>Buat Akun Baru - Bengkel OG</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -23,12 +23,7 @@
         </a>
 
         <a href="{{ route('home') }}" class="inline-flex items-center gap-2.5">
-            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-                <rect width="32" height="32" rx="7" fill="#18181B" />
-                <path d="M7.5 21a8.5 8.5 0 1 1 17 0" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" />
-                <path d="M16 21l5-6.2" stroke="#D97706" stroke-width="2.4" stroke-linecap="round" />
-                <circle cx="16" cy="21" r="1.8" fill="#D97706" />
-            </svg>
+            <img src="{{ asset('favicon.png') }}" alt="Logo Bengkel OG" class="size-8 rounded-lg object-cover">
             <span class="text-lg font-bold tracking-tight">Bengkel <span class="text-[#D97706]">OG</span></span>
         </a>
 
@@ -49,7 +44,7 @@
             @csrf
             <div>
                 <label class="block text-xs font-semibold text-[#18181B]">Nama lengkap</label>
-                <input type="text" id="regName" name="name" value="{{ old('name') }}" required placeholder="Contoh: Rizqy Fadlu Ramadhanu"
+                <input type="text" id="regName" name="name" value="{{ old('name') }}" required placeholder="Rizqy Fadlu Ramadhanu"
                     class="mt-1.5 w-full rounded-xl border border-[#D4D4D8] px-3.5 py-2.5 text-sm placeholder-[#A1A1AA] outline-none focus:border-[#D97706]">
             </div>
 
@@ -106,24 +101,30 @@
                     </div>
                 </div>
 
-                <!-- Peringatan Inline Ringkas (Persis Contoh Tanpa Tanda Baca) -->
+                <!-- Peringatan Inline Ringkas -->
                 <div id="passHintRow" class="mt-2 hidden items-start gap-1.5 text-[11px] leading-snug text-[#DC2626]">
                     <svg class="mt-0.5 size-3.5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
                         <circle cx="10" cy="10" r="8"/>
                         <path stroke-linecap="round" d="M10 6.2v4.3m0 3h.01"/>
                     </svg>
-                    <span id="passHintText">Masukkan kombinasi dari setidaknya delapan angka dan huruf dengan huruf kapital di awal (misalnya Motor2026).</span>
+                    <span id="passHintText">Masukkan kombinasi minimal delapan huruf besar kecil dan angka dengan huruf kapital di awal (misalnya Motor2026).</span>
                 </div>
             </div>
 
-            <!-- Kolom Kode OTP EmailJS -->
+            <!-- Kolom Kode OTP EmailJS + Kirim Ulang 60 Detik -->
             <div id="otpSection" class="hidden rounded-xl border border-[#D97706]/40 bg-[#FFFBEB] p-3.5">
                 <label class="block text-xs font-semibold text-[#B45309]">Masukkan Kode OTP 6 Digit dari Email Anda</label>
-                <input type="text" id="otpInput" maxlength="6" placeholder="123456"
+                <input type="text" id="otpInput" maxlength="6" inputmode="numeric" placeholder="123456"
                     class="mt-1.5 w-full rounded-lg border border-[#D4D4D8] bg-white px-3.5 py-2 text-center font-mono text-base font-bold tracking-widest outline-none focus:border-[#D97706]">
+                <div class="mt-2 text-center text-[11px] text-[#71717A]">
+                    <span id="otpCountdownText">Mohon tunggu <strong id="otpSec" class="font-mono text-[#DC2626]">60</strong> detik untuk kirim ulang kode.</span>
+                    <button type="button" id="btnResendOtp" onclick="sendRegisterOtp(true)" class="hidden font-semibold text-[#D97706] hover:underline">
+                        Kirim ulang kode OTP
+                    </button>
+                </div>
             </div>
 
-            <button type="button" id="btnSendOtp" onclick="sendRegisterOtp()"
+            <button type="button" id="btnSendOtp" onclick="sendRegisterOtp(false)"
                 class="w-full rounded-xl bg-[#D97706] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#B45309]">
                 Buat Akun
             </button>
@@ -171,10 +172,11 @@
                 return false;
             }
 
-            const validFormat = /^[A-Z]/.test(pass) && pass.length >= 8 && /\d/.test(pass) && /[a-zA-Z]/.test(pass);
+            // Wajib: Huruf kapital di awal, ada huruf kecil, ada angka, minimal 8 karakter (tidak boleh CAPSLOCK semua)
+            const validFormat = /^[A-Z]/.test(pass) && /[a-z]/.test(pass) && /\d/.test(pass) && pass.length >= 8;
 
             if (!validFormat) {
-                hintText.innerText = 'Masukkan kombinasi dari setidaknya delapan angka dan huruf dengan huruf kapital di awal (misalnya Motor2026).';
+                hintText.innerText = 'Masukkan kombinasi minimal delapan huruf besar kecil dan angka dengan huruf kapital di awal (misalnya Motor2026).';
                 hintRow.classList.remove('hidden');
                 hintRow.classList.add('flex');
                 passInput.classList.add('border-[#DC2626]');
@@ -223,7 +225,8 @@
             if (/(asdf|qwer|zxcv|hjkl|yuio|123456|abcdef|testing|spam|fake|dummy|asal)/i.test(local)) {
                 return 'Email terdeteksi tidak valid / asal-asalan. Masukkan alamat email asli Anda.';
             }
-            if (/[bcdfghjklmnpqrstvwxyz]{6,}/i.test(lettersOnly)) {
+            // Tolak ketikan acak keyboard seperti jahsbgdjabshjd (5+ huruf mati berturut-turut)
+            if (/[bcdfghjklmnpqrstvwxyz]{5,}/i.test(lettersOnly)) {
                 return 'Nama email terlihat acak dan tidak wajar. Gunakan email pribadi Anda.';
             }
 
@@ -237,7 +240,29 @@
             box.classList.remove('hidden');
         }
 
-        function sendRegisterOtp() {
+        function startOtpCooldown() {
+            let sisa = 60;
+            const secEl   = document.getElementById('otpSec');
+            const textEl  = document.getElementById('otpCountdownText');
+            const resendB = document.getElementById('btnResendOtp');
+
+            secEl.innerText = sisa;
+            textEl.classList.remove('hidden');
+            resendB.classList.add('hidden');
+
+            if (cooldownTimer) clearInterval(cooldownTimer);
+            cooldownTimer = setInterval(() => {
+                sisa--;
+                secEl.innerText = sisa;
+                if (sisa <= 0) {
+                    clearInterval(cooldownTimer);
+                    textEl.classList.add('hidden');
+                    resendB.classList.remove('hidden');
+                }
+            }, 1000);
+        }
+
+        function sendRegisterOtp(isResend = false) {
             const name = document.getElementById('regName').value.trim();
             const email = document.getElementById('regEmail').value.trim();
             const pass = document.getElementById('regPass').value;
@@ -263,8 +288,15 @@
 
             generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
             const btn = document.getElementById('btnSendOtp');
-            btn.disabled = true;
-            btn.innerText = 'Mengirim OTP ke Email...';
+            const resendBtn = document.getElementById('btnResendOtp');
+
+            if (!isResend) {
+                btn.disabled = true;
+                btn.innerText = 'Mengirim OTP ke Email...';
+            } else {
+                resendBtn.disabled = true;
+                resendBtn.innerText = 'Mengirim ulang...';
+            }
 
             emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
                 to_name: name,
@@ -272,22 +304,19 @@
                 otp_code: generatedOtp,
                 purpose: 'Pendaftaran Akun Baru Bengkel OG'
             }).then(() => {
-                showStatus('Kode OTP 6 digit telah dikirim ke ' + email + '. Cek Inbox / Spam.');
+                showStatus((isResend ? 'Kode OTP baru telah dikirim ulang ke ' : 'Kode OTP 6 digit telah dikirim ke ') + email + '. Cek Inbox / Spam.');
                 document.getElementById('otpSection').classList.remove('hidden');
                 btn.classList.add('hidden');
                 document.getElementById('btnVerifySubmit').classList.remove('hidden');
+                resendBtn.disabled = false;
+                resendBtn.innerText = 'Kirim ulang kode OTP';
+                startOtpCooldown();
             }).catch(() => {
-                let sisa = 30;
-                showStatus('Gagal mengirim kode OTP. Pastikan alamat email aktif, lalu coba lagi dalam 30 detik.', true);
-                cooldownTimer = setInterval(() => {
-                    sisa--;
-                    btn.innerText = `Tunggu ${sisa}d untuk Kirim Ulang`;
-                    if (sisa <= 0) {
-                        clearInterval(cooldownTimer);
-                        btn.disabled = false;
-                        btn.innerText = 'Kirim Ulang Kode Verifikasi';
-                    }
-                }, 1000);
+                btn.disabled = false;
+                btn.innerText = 'Buat Akun';
+                resendBtn.disabled = false;
+                resendBtn.innerText = 'Kirim ulang kode OTP';
+                showStatus('Gagal mengirim kode OTP. Pastikan alamat email aktif, lalu coba lagi.', true);
             });
         }
 

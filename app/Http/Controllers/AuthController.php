@@ -63,7 +63,7 @@ class AuthController extends Controller
                     }
 
                     $lettersOnly = preg_replace('/[^a-z]/', '', $local);
-                    if (strlen($lettersOnly) < 3 || preg_match('/(.)\1{3,}/', $local) || preg_match('/(asdf|qwer|zxcv|hjkl|yuio|123456|abcdef|testing|spam|fake|dummy|asal)/i', $local) || preg_match('/[bcdfghjklmnpqrstvwxyz]{6,}/i', $lettersOnly)) {
+                    if (strlen($lettersOnly) < 3 || preg_match('/(.)\1{3,}/', $local) || preg_match('/(asdf|qwer|zxcv|hjkl|yuio|123456|abcdef|testing|spam|fake|dummy|asal)/i', $local) || preg_match('/[bcdfghjklmnpqrstvwxyz]{5,}/i', $lettersOnly)) {
                         return $fail('Alamat email terdeteksi tidak wajar / asal-asalan.');
                     }
                 },
@@ -74,12 +74,13 @@ class AuthController extends Controller
                 'string',
                 'min:8',
                 'regex:/^[A-Z]/',
+                'regex:/[a-z]/',
                 'regex:/[0-9]/',
                 'confirmed',
             ],
         ], [
             'password.min' => 'Kata sandi minimal 8 karakter.',
-            'password.regex' => 'Kata sandi wajib diawali huruf kapital (A-Z) dan mengandung minimal 1 angka.',
+            'password.regex' => 'Kata sandi wajib diawali huruf kapital, mengandung huruf kecil, dan minimal 1 angka (contoh: Motor2026).',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
@@ -124,12 +125,13 @@ class AuthController extends Controller
                 'required',
                 'min:8',
                 'regex:/^[A-Z]/',
+                'regex:/[a-z]/',
                 'regex:/[0-9]/',
                 'confirmed',
             ],
         ], [
             'password.min' => 'Kata sandi minimal 8 karakter.',
-            'password.regex' => 'Kata sandi wajib diawali huruf kapital (A-Z) dan mengandung minimal 1 angka.',
+            'password.regex' => 'Kata sandi wajib diawali huruf kapital, mengandung huruf kecil, dan minimal 1 angka (contoh: Motor2026).',
         ]);
 
         $user = User::where('email', $request->email)->firstOrFail();
