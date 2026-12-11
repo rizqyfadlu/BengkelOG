@@ -7,6 +7,21 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\OwnerController;
 use App\Models\ExecutiveBroadcast;
 
+// Sajikan Logo & Favicon langsung dari folder public/ untuk Vercel
+Route::get('/logo-bengkelog.png', function () {
+    return response()->file(public_path('logo-bengkelog.png'), [
+        'Content-Type' => 'image/png',
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+});
+
+Route::get('/favicon.png', function () {
+    return response()->file(public_path('favicon.png'), [
+        'Content-Type' => 'image/png',
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+});
+
 // Halaman Utama Publik
 Route::get('/', function () {
     $standards = \App\Models\ServiceStandard::orderBy('id')->get();
