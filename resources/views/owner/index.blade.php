@@ -38,7 +38,7 @@
             <div>
                 <span class="rounded bg-amber-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-dark">EXECUTIVE COMMAND</span>
                 <h1 class="mt-1 text-xl font-semibold tracking-tight md:text-2xl">Panel Owner — Bengkel OG</h1>
-                <p class="mt-1 text-sm text-muted">Ringkasan kesehatan armada global, analitik bengkel & BBM, kontrol akses admin, dan audit log sistem.</p>
+                <p class="mt-1 text-sm text-muted">Ringkasan kesehatan armada global, kontrol kendaraan user, akses admin, dan audit log sistem.</p>
             </div>
             <form method="POST" action="{{ route('owner.lock-pin') }}">
                 @csrf
@@ -211,6 +211,58 @@
             </section>
         </div>
 
+        <!-- Manajemen Kendaraan / Armada Seluruh Pengguna (Khusus Owner) -->
+        <section class="overflow-hidden rounded-xl border border-line bg-paper">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 md:px-5">
+                <div>
+                    <h2 class="font-semibold">Manajemen Kendaraan Seluruh Pengguna</h2>
+                    <p class="text-xs text-muted">Hapus motor atau mobil milik pengguna jika terjadi salah input atau kendaraan sudah dijual.</p>
+                </div>
+                <span class="rounded bg-canvas px-2.5 py-1 font-mono text-xs font-semibold text-ink">{{ $allVehicles->count() }} Unit Terdaftar</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[650px] text-sm">
+                    <thead>
+                        <tr class="border-b border-line bg-sunken text-left text-xs font-medium text-muted">
+                            <th class="px-4 py-2.5 md:px-5">Pemilik</th>
+                            <th class="px-3 py-2.5">Kendaraan</th>
+                            <th class="px-3 py-2.5">Jenis</th>
+                            <th class="px-3 py-2.5">No. Polisi</th>
+                            <th class="px-3 py-2.5 text-right">Odometer</th>
+                            <th class="px-4 py-2.5 text-right md:px-5">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-line">
+                        @forelse($allVehicles as $veh)
+                        <tr>
+                            <td class="px-4 py-3 md:px-5">
+                                <p class="font-medium text-ink">{{ $veh->user->name ?? 'User Terhapus' }}</p>
+                                <p class="font-mono text-[11px] text-muted">{{ $veh->user->email ?? '-' }}</p>
+                            </td>
+                            <td class="px-3 py-3 font-medium">{{ $veh->brand_model }} <span class="text-xs text-muted">({{ $veh->year ?? '-' }})</span></td>
+                            <td class="px-3 py-3 font-mono text-xs uppercase text-ink-2">{{ $veh->vehicle_type }}</td>
+                            <td class="px-3 py-3 font-mono text-xs font-semibold">{{ $veh->plate_number }}</td>
+                            <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono text-ink-2">{{ number_format($veh->current_odometer, 0, ',', '.') }} km</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right md:px-5">
+                                <form method="POST" action="{{ route('owner.vehicles.destroy', $veh) }}" onsubmit="return confirm('Hapus permanen {{ $veh->brand_model }} ({{ $veh->plate_number }}) milik {{ $veh->user->name ?? 'User' }} beserta semua log servis & BBM-nya?');" class="inline">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="rounded-md border border-danger-line bg-danger-soft px-2.5 py-1 text-xs font-medium text-danger transition-colors hover:bg-danger hover:text-white">
+                                        Hapus Unit
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        @empty
+                        <tr>
+                            <td colspan="6" class="px-5 py-6 text-center text-xs text-muted">Belum ada kendaraan terdaftar dari pengguna mana pun.</td>
+                        </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
         <!-- Audit Log Aktivitas Sistem (Hapus Satuan & Hapus Semua Khusus Owner) -->
         <section class="overflow-hidden rounded-xl border border-line bg-paper">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 md:px-5">
@@ -268,8 +320,10 @@
             </div>
         </section>
     </div>
+@endif
+@endsection
 
-    @push('scripts')
+@push('scripts')
 <script>
     // Auto-Lock Ruang Owner jika tidak ada aktivitas (idle) selama 3 menit
     let ownerIdleTimer;
@@ -277,7 +331,7 @@
         clearTimeout(ownerIdleTimer);
         ownerIdleTimer = setTimeout(() => {
             window.location.reload();
-        }, 3 * 60 * 1000); // 3 menit
+        }, 3 * 60 * 1000);
     }
 
     ['mousemove', 'mousedown', 'keypress', 'scroll', 'touchstart'].forEach(evt => {
@@ -286,6 +340,3 @@
     resetOwnerIdleTimer();
 </script>
 @endpush
-
-@endif
-@endsection

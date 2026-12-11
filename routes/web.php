@@ -92,5 +92,6 @@ Route::middleware('auth')->group(function () {
         Route::delete('/users/{user}', [OwnerController::class, 'destroyUser'])->name('users.destroy');
         Route::delete('/audit-logs/{auditLog}', [OwnerController::class, 'destroyAuditLog'])->name('audit-logs.destroy');
         Route::delete('/audit-logs', [OwnerController::class, 'clearAuditLogs'])->name('audit-logs.clear');
+        Route::delete('/vehicles/{vehicle}', [OwnerController::class, 'destroyVehicle'])->name('vehicles.destroy');
     });
 });
