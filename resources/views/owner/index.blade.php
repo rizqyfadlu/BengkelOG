@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Panel Owner / CEO — Bengkel OG')
+@section('title', 'Panel Owner / CEO Bengkel OG')
 
 @section('content')
 @if($pinLocked ?? false)
@@ -37,7 +37,7 @@
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <span class="rounded bg-amber-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-dark">EXECUTIVE COMMAND</span>
-                <h1 class="mt-1 text-xl font-semibold tracking-tight md:text-2xl">Panel Owner — Bengkel OG</h1>
+                <h1 class="mt-1 text-xl font-semibold tracking-tight md:text-2xl">Panel Owner Bengkel OG</h1>
                 <p class="mt-1 text-sm text-muted">Ringkasan kesehatan armada global, kontrol kendaraan user, akses admin, dan audit log sistem.</p>
             </div>
             <form method="POST" action="{{ route('owner.lock-pin') }}">
@@ -161,7 +161,7 @@
                     @csrf
                     <div>
                         <label class="block text-xs font-medium">Judul Pengumuman</label>
-                        <input type="text" name="title" placeholder="Contoh: Peringatan Musim Hujan — Cek Alur Ban & Rem!" required class="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm outline-none focus:border-amber">
+                        <input type="text" name="title" placeholder="Contoh: Peringatan Musim Hujan - Cek Alur Ban & Rem!" required class="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm outline-none focus:border-amber">
                     </div>
                     <div>
                         <label class="block text-xs font-medium">Isi Pesan Broadcast</label>

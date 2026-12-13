@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Garasi & Jadwal Servis — Bengkel OG')
+@section('title', 'Garasi & Jadwal Servis Bengkel OG')
 
 @section('content')
 @php
@@ -621,7 +621,7 @@
                     mapsBtn.href = `https://www.google.com/maps/search/bengkel+terdekat/@${lat},${lng},15z`;
                 },
                 () => {
-                    statusEl.innerText = 'Izin GPS ditolak — membuka pencarian umum.';
+                    statusEl.innerText = 'Izin GPS ditolak - membuka pencarian umum.';
                 }
             );
         } else {

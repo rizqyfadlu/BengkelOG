@@ -330,7 +330,7 @@
                 if (forceTrigger || !sessionStorage.getItem(alertKey)) {
                     sessionStorage.setItem(alertKey, '1');
                     fireHeavyVibrationAndNotif(
-                        'Bengkel OG — Waktunya Ganti Oli / Servis!',
+                        'Bengkel OG - Waktunya Ganti Oli / Servis!',
                         @json($serviceAlerts[0]['vehicle'] . ' — ' . $serviceAlerts[0]['service'] . ' (' . $serviceAlerts[0]['badge'] . ')')
                     );
                 }

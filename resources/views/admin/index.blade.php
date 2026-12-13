@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Panel Admin — Bengkel OG')
+@section('title', 'Panel Admin Bengkel OG')
 
 @section('content')
 @php $lang = session('locale', 'id'); @endphp
