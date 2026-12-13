@@ -9,9 +9,33 @@ use App\Models\VehicleReminder;
 use App\Models\ServiceLog;
 use App\Models\ExecutiveBroadcast;
 use App\Models\FuelLog;
+use App\Models\AuditLog;
 
 class DashboardController extends Controller
 {
+    private function getRealIp(Request $request): string
+    {
+        $candidates = [
+            $request->header('x-vercel-forwarded-for'),
+            $request->header('cf-connecting-ip'),
+            $request->header('x-real-ip'),
+            $request->header('x-forwarded-for'),
+            $request->ip(),
+        ];
+
+        foreach ($candidates as $header) {
+            if (!$header) continue;
+            foreach (explode(',', $header) as $ip) {
+                $ip = trim($ip);
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                    return $ip;
+                }
+            }
+        }
+
+        return $request->ip() ?? '0.0.0.0';
+    }
+
     public function index(Request $request)
     {
         $user = auth()->user();
@@ -50,7 +74,8 @@ class DashboardController extends Controller
             'specs_note' => 'nullable|string|max:255',
         ]);
 
-        $vehicle = auth()->user()->vehicles()->create($data);
+        $user = auth()->user();
+        $vehicle = $user->vehicles()->create($data);
 
         $standards = ServiceStandard::whereIn('vehicle_type', [$data['vehicle_type'], 'semua'])->get();
         foreach ($standards as $std) {
@@ -64,6 +89,15 @@ class DashboardController extends Controller
                 'status' => 'aman',
             ]);
         }
+
+        $roleLabel = strtoupper($user->role);
+        $jenisLabel = ucfirst($data['vehicle_type']);
+        AuditLog::create([
+            'user_id' => $user->id,
+            'action' => "[{$roleLabel}] Menambahkan {$jenisLabel}: {$vehicle->brand_model} ({$vehicle->plate_number})",
+            'target' => 'Garasi Pengguna',
+            'ip_address' => $this->getRealIp($request),
+        ]);
 
         return redirect()->route('dashboard', ['vehicle_id' => $vehicle->id])
             ->with('success', 'Kendaraan & masa berlaku STNK berhasil ditambahkan ke garasi!');
@@ -96,12 +130,12 @@ class DashboardController extends Controller
     }
 
     public function destroyFuel(FuelLog $fuelLog)
-{
-    abort_if($fuelLog->vehicle->user_id !== auth()->id(), 403);
-    $fuelLog->delete();
+    {
+        abort_if($fuelLog->vehicle->user_id !== auth()->id(), 403);
+        $fuelLog->delete();
 
-    return back()->with('success', 'Riwayat pengisian BBM berhasil dihapus.');
-}
+        return back()->with('success', 'Riwayat pengisian BBM berhasil dihapus.');
+    }
 
     public function updateOdometer(Request $request, Vehicle $vehicle)
     {

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ session('locale', 'id') }}">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -44,11 +44,28 @@
     <style>
         .tnum { font-variant-numeric: tabular-nums; }
         @keyframes buzz {
-    0%, 100% { transform: translateX(0); }
-    20%, 60% { transform: translateX(-6px); }
-    40%, 80% { transform: translateX(6px); }
-}
-.buzz { animation: buzz 110ms linear 8; }
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .buzz { animation: buzz 110ms linear 8; }
+        /* Sembunyikan banner biru atas & tooltip bawaan Google Translate agar UI tetap bersih */
+        .goog-te-banner-frame.skiptranslate,
+        iframe.skiptranslate,
+        #goog-gt-tt,
+        .goog-te-balloon-frame,
+        .goog-tooltip,
+        .goog-tooltip:hover {
+            display: none !important;
+        }
+        body {
+            top: 0px !important;
+            position: static !important;
+        }
+        .goog-text-highlight {
+            background-color: transparent !important;
+            box-shadow: none !important;
+        }
         @media print {
             .no-print { display: none !important; }
             body { background: #FFFFFF !important; }
@@ -77,6 +94,9 @@
     @yield('content')
 </main>
 
+<!-- Hidden Google Translate Engine -->
+<div id="google_translate_element" class="hidden"></div>
+
 <script>
     function toggleUserMenu(e) {
         e.stopPropagation();
@@ -102,7 +122,77 @@
             }
         }
     }
+
+    // Auto-Translate Multi-Bahasa untuk Seluruh Halaman
+    function googleTranslateElementInit() {
+        new google.translate.TranslateElement({
+            pageLanguage: 'id',
+            includedLanguages: 'id,en,ms,ar,ja,ko,zh-CN,de,fr,es',
+            autoDisplay: false
+        }, 'google_translate_element');
+    }
+
+    function applyOgLanguage(lang) {
+        localStorage.setItem('og_selected_lang', lang);
+
+        if (lang === 'id') {
+            document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+            document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=${window.location.hostname};`;
+            window.location.reload();
+            return;
+        }
+
+        const val = `/id/${lang}`;
+        document.cookie = `googtrans=${val}; path=/`;
+        document.cookie = `googtrans=${val}; path=/; domain=${window.location.hostname}`;
+
+        const combo = document.querySelector('.goog-te-combo');
+        if (combo) {
+            combo.value = lang;
+            combo.dispatchEvent(new Event('change'));
+        } else {
+            window.location.reload();
+        }
+    }
+
+    // Otomatis sambungkan saklar ID / EN di navbar ke mesin translate penuh & tambahkan pemilih bahasa lain
+    document.addEventListener('DOMContentLoaded', function () {
+        const savedLang = localStorage.getItem('og_selected_lang') || 'id';
+
+        // Ganti tombol saklar ID/EN lama di navbar menjadi dropdown multi-bahasa yang rapi
+        const oldLangLink = document.querySelector('a[href*="/lang/"]');
+        if (oldLangLink) {
+            const wrapper = oldLangLink.parentElement;
+            if (wrapper) {
+                wrapper.innerHTML = `
+                    <div class="notranslate relative inline-flex items-center">
+                        <select id="ogLangSelect" onchange="applyOgLanguage(this.value)" aria-label="Pilih Bahasa"
+                            class="cursor-pointer appearance-none rounded-full border border-line bg-paper py-1 pl-3 pr-7 font-mono text-xs font-semibold text-ink outline-none transition-colors hover:border-amber focus:border-amber">
+                            <option value="id">ID · Indonesia</option>
+                            <option value="en">EN · English</option>
+                            <option value="ms">MS · Melayu</option>
+                            <option value="ar">AR · العربية</option>
+                            <option value="ja">JA · 日本語</option>
+                            <option value="ko">KO · 한국어</option>
+                            <option value="zh-CN">ZH · 中文</option>
+                        </select>
+                        <svg class="pointer-events-none absolute right-2.5 size-3 text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </div>
+                `;
+                const sel = document.getElementById('ogLangSelect');
+                if (sel) sel.value = savedLang;
+            }
+        }
+
+        // Lindungi merek Bengkel OG dan role badge agar tidak diterjemahkan aneh
+        document.querySelectorAll('a[href="{{ route('home') }}"] span').forEach(el => {
+            if (el.textContent.includes('Bengkel')) el.classList.add('notranslate');
+        });
+    });
 </script>
+<script src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 @stack('scripts')
 
 <!-- Global Top Progress Bar & Button Loading Animation -->
@@ -127,7 +217,6 @@
             }, 250);
         }
 
-        // Jalankan top bar saat berpindah halaman lewat link <a>
         document.addEventListener('click', function (e) {
             const link = e.target.closest('a[href]');
             if (!link) return;
@@ -136,7 +225,6 @@
             startTopLoader();
         });
 
-        // Jalankan top bar + animasi spinner pada tombol saat form disubmit
         document.addEventListener('submit', function (e) {
             const form = e.target;
             if (e.defaultPrevented) return;
@@ -157,7 +245,6 @@
                         <span>Memproses...</span>
                     </span>
                 `;
-                // Fallback kembalikan tombol jika batal navigasi
                 setTimeout(() => {
                     btn.disabled = false;
                     btn.classList.remove('opacity-80', 'cursor-not-allowed');
