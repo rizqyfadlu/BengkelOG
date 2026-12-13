@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Garasi & Jadwal Servis Bengkel OG')
+@section('title', 'Garasi & Jadwal Servis | Bengkel OG')
 
 @section('content')
 @php

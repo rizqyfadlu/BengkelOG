@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Panel Owner / CEO Bengkel OG')
+@section('title', 'Panel Owner | Bengkel OG')
 
 @section('content')
 @if($pinLocked ?? false)

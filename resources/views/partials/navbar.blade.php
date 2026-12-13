@@ -188,7 +188,7 @@
                             @if(in_array(Auth::user()->role, ['admin', 'owner']))
                                 <a href="{{ route('admin.index') }}"
                                    class="block rounded-lg px-3 py-2 transition-colors {{ request()->routeIs('admin.*') ? 'bg-[#F5F5F4] font-semibold text-[#18181B]' : 'font-normal text-[#3F3F46] hover:bg-[#F5F5F4] hover:text-[#18181B]' }}">
-                                    {{ $lang === 'id' ? 'Panel Admin Bengkel' : 'Workshop Admin Panel' }}
+                                    {{ $lang === 'id' ? 'Panel Admin' : 'Workshop Admin Panel' }}
                                 </a>
                             @endif
                         </div>

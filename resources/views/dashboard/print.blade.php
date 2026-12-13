@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Buku Servis Digital Bengkel OG</title>
+    <title>Buku Servis Digital | Bengkel OG</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @media print {

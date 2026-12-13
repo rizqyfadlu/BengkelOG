@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Buat Akun Baru - Bengkel OG</title>
+    <title>Daftar | Bengkel OG</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -27,7 +27,7 @@
             <span class="text-lg font-bold tracking-tight">Bengkel <span class="text-[#D97706]">OG</span></span>
         </a>
 
-        <h1 class="mt-5 text-2xl font-bold tracking-tight">Buat Akun Baru</h1>
+        <h1 class="mt-5 text-2xl font-bold tracking-tight">Daftar Sekarang</h1>
         <p class="mt-1 text-sm text-[#71717A]">Satu akun untuk mencatat jadwal servis, odometer, dan konsumsi BBM kendaraan Anda.</p>
 
         <div class="mt-5 grid grid-cols-2 rounded-xl bg-[#F5F5F4] p-1 text-sm font-medium">

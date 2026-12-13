@@ -72,7 +72,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/profile', [DashboardController::class, 'updateProfile'])->name('profile.update');
     Route::get('/logbook/print', [DashboardController::class, 'printLogbook'])->name('logbook.print');
 
-    // Panel Admin (Khusus Admin & Owner)
+    // Panel Admin (Khusus Admin)
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/', [AdminController::class, 'index'])->name('index');
         Route::post('/standards', [AdminController::class, 'storeStandard'])->name('standards.store');
