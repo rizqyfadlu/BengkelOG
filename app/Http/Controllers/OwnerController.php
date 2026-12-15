@@ -349,6 +349,21 @@ class OwnerController extends Controller
         return redirect()->route('owner.index')->with('success', "Kendaraan {$label} milik {$ownerName} berhasil dihapus.");
     }
 
+    public function bulkDestroyAuditLogs(Request $request)
+    {
+        abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);
+
+        $data = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|exists:audit_logs,id',
+        ]);
+
+        $deletedCount = AuditLog::whereIn('id', $data['ids'])->delete();
+        session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
+
+        return redirect()->route('owner.index')->with('success', "{$deletedCount} catatan audit log terpilih berhasil dihapus.");
+    }
+
     public function destroyAuditLog(AuditLog $auditLog)
     {
         abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);

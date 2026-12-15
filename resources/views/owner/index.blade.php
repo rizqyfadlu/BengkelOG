@@ -328,11 +328,13 @@
             </div>
         </section>
 
-        <!-- Audit Log Aktivitas Sistem (Hapus Satuan & Hapus Semua Khusus Owner) -->
+<!-- Audit Log Aktivitas Sistem (Gaya Khas Bengkel OG) -->
         <section
             x-data="{
                 diffModalOpen: false,
                 selectedLog: null,
+                selectedIds: [],
+                allIds: @js($auditLogs->pluck('id')->values()),
                 openDiff(log) {
                     this.selectedLog = log;
                     this.diffModalOpen = true;
@@ -346,6 +348,16 @@
                     if (val === undefined || val === null || val === '') return '(kosong)';
                     if (typeof val === 'object') return JSON.stringify(val);
                     return String(val);
+                },
+                toggleAll() {
+                    if (this.selectedIds.length === this.allIds.length) {
+                        this.selectedIds = [];
+                    } else {
+                        this.selectedIds = [...this.allIds];
+                    }
+                },
+                clearSelection() {
+                    this.selectedIds = [];
                 }
             }"
             class="overflow-hidden rounded-xl border border-line bg-paper"
@@ -355,21 +367,73 @@
                     <h2 class="font-semibold">Live Audit Log Aktivitas Pengelola</h2>
                     <p class="text-xs text-muted">Rekam jejak otomatis setiap perubahan data master oleh Admin maupun Owner.</p>
                 </div>
+
                 @if($auditLogs->count() > 0)
-                    <form method="POST" action="{{ route('owner.audit-logs.clear') }}" onsubmit="return confirm('Hapus SEMUA riwayat Audit Log secara permanen?');">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="rounded-lg border border-danger-line bg-danger-soft px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger hover:text-white">
-                            Hapus Semua Log
-                        </button>
-                    </form>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- Aksi saat ada log yang dicentang -->
+                        <template x-if="selectedIds.length > 0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="rounded-lg border border-amber/30 bg-amber-wash px-2.5 py-1.5 font-mono text-xs font-semibold text-amber-dark">
+                                    <span x-text="selectedIds.length"></span> dipilih
+                                </span>
+                                <button
+                                    type="button"
+                                    @click="clearSelection()"
+                                    class="rounded-lg border border-line-strong bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink-2 transition-colors hover:bg-sunken"
+                                >
+                                    Batal
+                                </button>
+                                <form
+                                    method="POST"
+                                    action="{{ route('owner.audit-logs.bulk-destroy') }}"
+                                    @submit="if (!confirm('Hapus ' + selectedIds.length + ' catatan Audit Log terpilih secara permanen?')) $event.preventDefault()"
+                                    class="inline"
+                                >
+                                    @csrf
+                                    @method('DELETE')
+                                    <template x-for="id in selectedIds" :key="id">
+                                        <input type="hidden" name="ids[]" :value="id">
+                                    </template>
+                                    <button
+                                        type="submit"
+                                        class="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-danger-dark"
+                                    >
+                                        Hapus Terpilih (<span x-text="selectedIds.length"></span>)
+                                    </button>
+                                </form>
+                            </div>
+                        </template>
+
+                        <!-- Tombol Hapus Semua saat belum ada yang dicentang -->
+                        <template x-if="selectedIds.length === 0">
+                            <form method="POST" action="{{ route('owner.audit-logs.clear') }}" onsubmit="return confirm('Hapus SEMUA riwayat Audit Log secara permanen?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="rounded-lg border border-danger-line bg-danger-soft px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger hover:text-white">
+                                    Hapus Semua Log
+                                </button>
+                            </form>
+                        </template>
+                    </div>
                 @endif
             </div>
+
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[650px] text-sm">
+                <table class="w-full min-w-[680px] text-sm">
                     <thead>
                         <tr class="border-b border-line bg-sunken text-left text-xs font-medium text-muted">
-                            <th class="px-4 py-2.5 md:px-5">Waktu</th>
+                            <th class="w-10 px-4 py-2.5 text-center md:px-5">
+                                @if($auditLogs->count() > 0)
+                                    <input
+                                        type="checkbox"
+                                        aria-label="Pilih semua log"
+                                        :checked="allIds.length > 0 && selectedIds.length === allIds.length"
+                                        @change="toggleAll()"
+                                        class="size-4 cursor-pointer rounded border-line-strong accent-amber"
+                                    >
+                                @endif
+                            </th>
+                            <th class="px-3 py-2.5">Waktu</th>
                             <th class="px-3 py-2.5">Pengelola</th>
                             <th class="px-3 py-2.5">Aktivitas</th>
                             <th class="px-3 py-2.5">Target</th>
@@ -391,8 +455,17 @@
                                 'new_values' => $log->new_values,
                             ];
                         @endphp
-                        <tr>
-                            <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted md:px-5">{{ $log->created_at->format('d M Y H:i') }}</td>
+                        <tr :class="selectedIds.includes({{ $log->id }}) ? 'bg-amber-wash/70' : ''" class="transition-colors">
+                            <td class="px-4 py-3 text-center md:px-5">
+                                <input
+                                    type="checkbox"
+                                    value="{{ $log->id }}"
+                                    x-model.number="selectedIds"
+                                    aria-label="Pilih log #{{ $log->id }}"
+                                    class="size-4 cursor-pointer rounded border-line-strong accent-amber"
+                                >
+                            </td>
+                            <td class="whitespace-nowrap px-3 py-3 font-mono text-xs text-muted">{{ $log->created_at->format('d M Y H:i') }}</td>
                             <td class="px-3 py-3 font-medium">{{ $log->user->name ?? 'System' }}</td>
                             <td class="px-3 py-3 text-ink-2">
                                 <span>{{ $log->action }}</span>
@@ -421,7 +494,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="6" class="px-5 py-6 text-center text-xs text-muted">Belum ada catatan aktivitas pada Audit Log.</td>
+                            <td colspan="7" class="px-5 py-6 text-center text-xs text-muted">Belum ada catatan aktivitas pada Audit Log.</td>
                         </tr>
                         @endforelse
                     </tbody>
