@@ -56,10 +56,10 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-[#18181B]">Nomor HP / WhatsApp <span class="text-[#DC2626]">*</span></label>
-                    <input type="tel" id="regPhone" name="phone" value="{{ old('phone') }}" required inputmode="tel" placeholder="0812xxxx / 62812xxxx"
+                    <input type="tel" id="regPhone" name="phone" value="{{ old('phone') }}" required inputmode="tel" placeholder="0812xxxxxxxx"
                         onblur="formatIndoPhoneInput(this)"
                         class="mt-1.5 w-full rounded-xl border border-[#D4D4D8] px-3.5 py-2.5 font-mono text-sm placeholder-[#A1A1AA] outline-none focus:border-[#D97706]">
-                    <p id="phoneFormatNote" class="mt-1 hidden font-mono text-[10px] text-[#15803D]"></p>
+                    <p id="phoneFormatNote" class="mt-1 hidden text-[10px] leading-snug text-[#DC2626]"></p>
                 </div>
             </div>
 
@@ -158,13 +158,15 @@
             btn.classList.toggle('peeking', isHidden);
         }
 
-        // Normalisasi & Validasi Nomor HP Indonesia (wajib diisi & otomatis jadi 628... tanpa +)
+        // Normalisasi diam-diam ke 628... & validasi tanpa membocorkan aturan deteksi
         function validateAndNormalizeIndoPhone(raw) {
+            const genericError = 'Nomor HP / WhatsApp tidak valid atau tidak aktif. Periksa kembali nomor Anda.';
+
             if (!raw || raw.trim() === '') {
                 return {
                     valid: false,
                     normalized: '',
-                    error: 'Nomor HP / WhatsApp wajib diisi. Masukkan nomor aktif Anda.'
+                    error: 'Nomor HP / WhatsApp wajib diisi.'
                 };
             }
 
@@ -175,48 +177,28 @@
                 digits = '62' + digits;
             }
 
-            // Wajib prefix operator Indonesia resmi & panjang total 11-14 digit (628 + 8..11 digit)
-            const validPrefixRegex = /^628(1[1-9]|2[1-3]|3[1-8]|5[1-9]|7[7-8]|8[1-9]|9[5-9])\d{6,9}$/;
+            const validPrefixRegex = /^628(1[1-9]|2[1-3]|3[1-8]|5[1-9]|7[7-8]|8[1-9]|9[5-9])\d{7,9}$/;
             if (!validPrefixRegex.test(digits)) {
-                return {
-                    valid: false,
-                    normalized: digits,
-                    error: 'Nomor HP/WA tidak valid. Gunakan nomor seluler Indonesia asli (contoh: 0812xxxx atau 62812xxxx, 10–13 digit).'
-                };
+                return { valid: false, normalized: digits, error: genericError };
             }
 
-            const subscriber = digits.slice(2); // 8xxxxxxxxxx
+            const subscriber = digits.slice(2);
 
-            // Tolak digit kembar
-            if (/^(\d)\1+$/.test(subscriber) || /(\d)\1{6,}/.test(subscriber)) {
-                return {
-                    valid: false,
-                    normalized: digits,
-                    error: 'Nomor HP/WA terdeteksi angka kembar tidak wajar. Masukkan nomor aktif Anda.'
-                };
+            if (/^(\d)\1+$/.test(subscriber) || /(\d)\1{4,}/.test(subscriber)) {
+                return { valid: false, normalized: digits, error: genericError };
             }
 
-            // Tolak angka berurutan naik/turun (12345678, 123456789, 08123456789, dll.)
             const asc = '01234567890123456789';
             const desc = '98765432109876543210';
-            for (let i = 0; i <= subscriber.length - 6; i++) {
-                const chunk = subscriber.slice(i, i + 6);
+            for (let i = 0; i <= subscriber.length - 5; i++) {
+                const chunk = subscriber.slice(i, i + 5);
                 if (asc.includes(chunk) || desc.includes(chunk)) {
-                    return {
-                        valid: false,
-                        normalized: digits,
-                        error: 'Nomor HP/WA terdeteksi asal-asalan (angka berurutan seperti 12345678). Gunakan nomor asli Anda.'
-                    };
+                    return { valid: false, normalized: digits, error: genericError };
                 }
             }
 
-            // Tolak pola pasangan berulang (8121212121)
-            if (/^8(\d{2})\1{3,}/.test(subscriber)) {
-                return {
-                    valid: false,
-                    normalized: digits,
-                    error: 'Nomor HP/WA terdeteksi pola berulang tidak wajar. Masukkan nomor aktif Anda.'
-                };
+            if (/^8(\d{2})\1{2,}/.test(subscriber)) {
+                return { valid: false, normalized: digits, error: genericError };
             }
 
             return { valid: true, normalized: digits, error: null };
@@ -236,17 +218,15 @@
                 inputEl.classList.add('border-[#DC2626]');
                 if (noteEl) {
                     noteEl.innerText = res.error;
-                    noteEl.className = 'mt-1 text-[10px] leading-snug text-[#DC2626]';
+                    noteEl.classList.remove('hidden');
                 }
                 return false;
             }
 
+            // Rapi otomatis ke 628... secara diam-diam tanpa notifikasi verifikasi
             inputEl.value = res.normalized;
             inputEl.classList.remove('border-[#DC2626]');
-            if (noteEl) {
-                noteEl.innerText = 'Format WA terverifikasi: ' + res.normalized;
-                noteEl.className = 'mt-1 font-mono text-[10px] text-[#15803D]';
-            }
+            if (noteEl) noteEl.classList.add('hidden');
             return true;
         }
 
@@ -294,31 +274,20 @@
 
         function validateLegitEmail(email) {
             const parts = email.toLowerCase().trim().split('@');
-            if (parts.length !== 2) return 'Format email tidak valid.';
+            if (parts.length !== 2) return 'Alamat email tidak valid.';
 
             const [local, domain] = parts;
-
-            if (local.length < 4) return 'Username email terlalu pendek (minimal 4 karakter sebelum @).';
-            if (local.length > 30) return 'Username email terlalu panjang (maksimal 30 karakter).';
+            if (local.length < 4 || local.length > 30) return 'Alamat email tidak valid.';
 
             const allowedDomains = ['gmail.com', 'yahoo.com', 'yahoo.co.id', 'outlook.com', 'hotmail.com', 'icloud.com', 'live.com'];
             const isOfficialTld = /\.(ac\.id|sch\.id|go\.id|or\.id|co\.id)$/.test(domain);
             if (!allowedDomains.includes(domain) && !isOfficialTld) {
-                return 'Gunakan email pribadi yang valid (@gmail.com, @yahoo.com, @outlook.com, @icloud.com, atau email kampus/instansi).';
+                return 'Gunakan penyedia email pribadi atau institusi yang resmi.';
             }
 
             const lettersOnly = local.replace(/[^a-z]/g, '');
-            if (lettersOnly.length < 3) {
-                return 'Email terdeteksi tidak wajar (terlalu banyak angka/simbol). Gunakan email asli Anda.';
-            }
-            if (/(.)\1{3,}/.test(local)) {
-                return 'Email terdeteksi anomali (huruf/angka berulang tidak wajar).';
-            }
-            if (/(asdf|qwer|zxcv|hjkl|yuio|123456|abcdef|testing|spam|fake|dummy|asal)/i.test(local)) {
-                return 'Email terdeteksi tidak valid / asal-asalan. Masukkan alamat email asli Anda.';
-            }
-            if (/[bcdfghjklmnpqrstvwxyz]{5,}/i.test(lettersOnly)) {
-                return 'Nama email terlihat acak dan tidak wajar. Gunakan email pribadi Anda.';
+            if (lettersOnly.length < 3 || /(.)\1{3,}/.test(local) || /(asdf|qwer|zxcv|hjkl|yuio|123456|abcdef|testing|spam|fake|dummy|asal)/i.test(local) || /[bcdfghjklmnpqrstvwxyz]{5,}/i.test(lettersOnly)) {
+                return 'Alamat email tidak valid atau tidak dapat digunakan.';
             }
 
             return null;

@@ -17,66 +17,50 @@ class AuthController extends Controller
 
     public static function normalizeAndValidateIndoPhone(?string $rawPhone): array
     {
+        $genericError = 'Nomor HP / WhatsApp tidak valid atau tidak aktif. Periksa kembali nomor Anda.';
+
         if ($rawPhone === null || trim($rawPhone) === '') {
             return ['valid' => true, 'normalized' => null, 'error' => null];
         }
 
-        // Bersihkan semua karakter selain angka
+        // Bersihkan karakter non-digit dan normalisasi ke 628...
         $digits = preg_replace('/\D+/', '', $rawPhone);
-
-        // Normalisasi awalan ke 628...
         if (str_starts_with($digits, '08')) {
             $digits = '62' . substr($digits, 1);
         } elseif (str_starts_with($digits, '8')) {
             $digits = '62' . $digits;
         }
 
-        // Wajib diawali 628 + prefix operator seluler resmi Indonesia (Telkomsel, Indosat, XL, Axis, Tri, Smartfren, By.U)
-        if (!preg_match('/^628(1[1-9]|2[1-3]|3[1-8]|5[1-9]|7[7-8]|8[1-9]|9[5-9])\d{6,9}$/', $digits)) {
-            return [
-                'valid' => false,
-                'normalized' => null,
-                'error' => 'Nomor HP/WA tidak valid. Gunakan nomor seluler Indonesia asli (contoh: 0812xxxx atau 62812xxxx, 10–13 digit).',
-            ];
+        // Wajib prefix operator Indonesia resmi & panjang standar 11–13 digit lokal (total 12–14 digit dengan 62)
+        if (!preg_match('/^628(1[1-9]|2[1-3]|3[1-8]|5[1-9]|7[7-8]|8[1-9]|9[5-9])\d{7,9}$/', $digits)) {
+            return ['valid' => false, 'normalized' => null, 'error' => $genericError];
         }
 
-        $subscriber = substr($digits, 2); // bagian 8xxxxxxxxxx
+        $subscriber = substr($digits, 2); // 8xxxxxxxxxx
 
-        // Tolak digit kembar semua (mis. 8111111111, 8222222222) atau 7+ digit berulang berturut-turut
-        if (preg_match('/^(\d)\1+$/', $subscriber) || preg_match('/(\d)\1{6,}/', $subscriber)) {
-            return [
-                'valid' => false,
-                'normalized' => null,
-                'error' => 'Nomor HP/WA terdeteksi tidak wajar (angka kembar berulang). Masukkan nomor asli Anda.',
-            ];
+        // Tolak digit kembar / berulang tidak wajar
+        if (preg_match('/^(\d)\1+$/', $subscriber) || preg_match('/(\d)\1{4,}/', $subscriber)) {
+            return ['valid' => false, 'normalized' => null, 'error' => $genericError];
         }
 
-        // Tolak deret angka berurutan naik/turun seperti 12345678, 123456789, 8123456789, 8987654321
+        // Tolak deret angka berurutan naik/turun
         $ascending  = '01234567890123456789';
         $descending = '98765432109876543210';
-        for ($i = 0; $i <= strlen($subscriber) - 6; $i++) {
-            $chunk = substr($subscriber, $i, 6);
+        for ($i = 0; $i <= strlen($subscriber) - 5; $i++) {
+            $chunk = substr($subscriber, $i, 5);
             if (str_contains($ascending, $chunk) || str_contains($descending, $chunk)) {
-                return [
-                    'valid' => false,
-                    'normalized' => null,
-                    'error' => 'Nomor HP/WA terdeteksi asal-asalan (angka berurutan seperti 12345678). Gunakan nomor aktif Anda.',
-                ];
+                return ['valid' => false, 'normalized' => null, 'error' => $genericError];
             }
         }
 
-        // Tolak pola pasangan berulang seperti 8121212121
-        if (preg_match('/^8(\d{2})\1{3,}/', $subscriber)) {
-            return [
-                'valid' => false,
-                'normalized' => null,
-                'error' => 'Nomor HP/WA terdeteksi pola berulang tidak wajar. Masukkan nomor aktif Anda.',
-            ];
+        // Tolak pola berulang seperti 8121212121
+        if (preg_match('/^8(\d{2})\1{2,}/', $subscriber)) {
+            return ['valid' => false, 'normalized' => null, 'error' => $genericError];
         }
 
         return [
             'valid' => true,
-            'normalized' => $digits, // Format bersih 628xxxxxxxxxx (tanpa +)
+            'normalized' => $digits,
             'error' => null,
         ];
     }
@@ -122,23 +106,23 @@ class AuthController extends Controller
                 function ($attribute, $value, $fail) {
                     $parts = explode('@', strtolower(trim($value)));
                     if (count($parts) !== 2) {
-                        return $fail('Format email tidak valid.');
+                        return $fail('Alamat email tidak valid.');
                     }
                     [$local, $domain] = $parts;
 
                     if (strlen($local) < 4 || strlen($local) > 30) {
-                        return $fail('Panjang username email harus antara 4 sampai 30 karakter.');
+                        return $fail('Alamat email tidak valid.');
                     }
 
                     $allowedDomains = ['gmail.com', 'yahoo.com', 'yahoo.co.id', 'outlook.com', 'hotmail.com', 'icloud.com', 'live.com'];
                     $isOfficialTld = preg_match('/\.(ac\.id|sch\.id|go\.id|or\.id|co\.id)$/', $domain);
                     if (!in_array($domain, $allowedDomains) && !$isOfficialTld) {
-                        return $fail('Gunakan penyedia email resmi (@gmail.com, @yahoo.com, @outlook.com, @icloud.com, atau domain kampus/instansi).');
+                        return $fail('Gunakan penyedia email pribadi atau institusi yang resmi.');
                     }
 
                     $lettersOnly = preg_replace('/[^a-z]/', '', $local);
                     if (strlen($lettersOnly) < 3 || preg_match('/(.)\1{3,}/', $local) || preg_match('/(asdf|qwer|zxcv|hjkl|yuio|123456|abcdef|testing|spam|fake|dummy|asal)/i', $local) || preg_match('/[bcdfghjklmnpqrstvwxyz]{5,}/i', $lettersOnly)) {
-                        return $fail('Alamat email terdeteksi tidak wajar / asal-asalan.');
+                        return $fail('Alamat email tidak valid atau tidak dapat digunakan.');
                     }
                 },
             ],
@@ -149,11 +133,11 @@ class AuthController extends Controller
                 function ($attribute, $value, $fail) use (&$normalizedPhone) {
                     $check = self::normalizeAndValidateIndoPhone($value);
                     if (!$check['valid'] || !$check['normalized']) {
-                        return $fail($check['error'] ?? 'Nomor HP/WA wajib diisi dengan format yang valid.');
+                        return $fail($check['error'] ?? 'Nomor HP / WhatsApp tidak valid.');
                     }
                     $normalizedPhone = $check['normalized'];
                     if (User::where('phone', $normalizedPhone)->exists()) {
-                        return $fail('Nomor HP/WA ini sudah terdaftar pada akun lain.');
+                        return $fail('Nomor HP / WhatsApp ini sudah terdaftar.');
                     }
                 },
             ],
@@ -169,7 +153,7 @@ class AuthController extends Controller
         ], [
             'phone.required' => 'Nomor HP / WhatsApp wajib diisi.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
-            'password.regex' => 'Kata sandi wajib diawali huruf kapital, mengandung huruf kecil, dan minimal 1 angka (contoh: Motor2026).',
+            'password.regex' => 'Kata sandi wajib diawali huruf kapital, mengandung huruf kecil, dan minimal 1 angka.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
@@ -236,7 +220,7 @@ class AuthController extends Controller
             ],
         ], [
             'password.min' => 'Kata sandi minimal 8 karakter.',
-            'password.regex' => 'Kata sandi wajib diawali huruf kapital, mengandung huruf kecil, dan minimal 1 angka (contoh: Motor2026).',
+            'password.regex' => 'Kata sandi wajib diawali huruf kapital, mengandung huruf kecil, dan minimal 1 angka.',
         ]);
 
         $user = User::where('email', $request->email)->firstOrFail();
