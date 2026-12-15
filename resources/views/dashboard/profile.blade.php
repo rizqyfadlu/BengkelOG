@@ -16,6 +16,12 @@
         <p class="mt-1 text-sm text-muted">{{ $lang === 'id' ? 'Kelola informasi pribadi, bengkel langganan, notifikasi getar, dan keamanan kata sandi Anda.' : 'Manage personal details, favorite workshop, vibration alerts, and password security.' }}</p>
     </div>
 
+    @if($errors->any())
+        <div class="rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-xs font-medium text-danger">
+            {{ $errors->first() }}
+        </div>
+    @endif
+
     <!-- Form Data Profil & Bengkel Langganan -->
     <form method="POST" action="{{ route('profile.update') }}" class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-paper">
         @csrf
@@ -30,7 +36,10 @@
             </div>
             <div>
                 <label class="block text-xs font-medium text-ink-2">No. WhatsApp</label>
-                <input type="text" name="phone" value="{{ old('phone', $user->phone) }}" placeholder="0812 xxxx xxxx" class="mt-1.5 w-full rounded-lg border border-line-strong px-3.5 py-2 text-sm outline-none focus:border-amber">
+                <input type="tel" name="phone" value="{{ old('phone', $user->phone) }}" inputmode="tel" placeholder="0812xxxx / 62812xxxx"
+                    onblur="normalizeProfilePhone(this)"
+                    class="mt-1.5 w-full rounded-lg border border-line-strong px-3.5 py-2 font-mono text-sm outline-none focus:border-amber">
+                <p class="mt-1 text-[11px] text-muted">Otomatis diformat menjadi awalan <span class="font-mono font-semibold text-ink">628...</span> (tanpa +).</p>
             </div>
 
             @if($user->role === 'owner')
@@ -52,7 +61,9 @@
             </div>
             <div>
                 <label class="block text-xs font-medium text-ink-2">{{ $lang === 'id' ? 'Kontak Telepon / WA Bengkel' : 'Workshop Phone / WA' }}</label>
-                <input type="text" name="workshop_phone" value="{{ old('workshop_phone', $user->workshop_phone) }}" placeholder="0811 xxxx xxxx" class="mt-1.5 w-full rounded-lg border border-line-strong px-3.5 py-2 text-sm outline-none focus:border-amber">
+                <input type="tel" name="workshop_phone" value="{{ old('workshop_phone', $user->workshop_phone) }}" inputmode="tel" placeholder="0811xxxx / 62811xxxx"
+                    onblur="normalizeProfilePhone(this)"
+                    class="mt-1.5 w-full rounded-lg border border-line-strong px-3.5 py-2 font-mono text-sm outline-none focus:border-amber">
             </div>
         </div>
 
@@ -146,6 +157,17 @@
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script>
+    function normalizeProfilePhone(inputEl) {
+        let digits = inputEl.value.replace(/\D+/g, '');
+        if (!digits) return;
+        if (digits.startsWith('08')) {
+            digits = '62' + digits.slice(1);
+        } else if (digits.startsWith('8')) {
+            digits = '62' + digits;
+        }
+        inputEl.value = digits;
+    }
+
     const EMAILJS_PUBLIC_KEY  = 'Jnk5SxTnSODIVKp2k';
     const EMAILJS_SERVICE_ID  = 'service_4ccs6oo';
     const EMAILJS_TEMPLATE_ID = 'template_3kcxdm5';

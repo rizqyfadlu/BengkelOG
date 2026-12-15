@@ -55,9 +55,11 @@
                         class="mt-1.5 w-full rounded-xl border border-[#D4D4D8] px-3.5 py-2.5 text-sm placeholder-[#A1A1AA] outline-none focus:border-[#D97706]">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-[#18181B]">Nomor HP / WhatsApp</label>
-                    <input type="text" id="regPhone" name="phone" value="{{ old('phone') }}" placeholder="0812 xxxx xxxx"
-                        class="mt-1.5 w-full rounded-xl border border-[#D4D4D8] px-3.5 py-2.5 text-sm placeholder-[#A1A1AA] outline-none focus:border-[#D97706]">
+                    <label class="block text-xs font-semibold text-[#18181B]">Nomor HP / WhatsApp <span class="text-[#DC2626]">*</span></label>
+                    <input type="tel" id="regPhone" name="phone" value="{{ old('phone') }}" required inputmode="tel" placeholder="0812xxxx / 62812xxxx"
+                        onblur="formatIndoPhoneInput(this)"
+                        class="mt-1.5 w-full rounded-xl border border-[#D4D4D8] px-3.5 py-2.5 font-mono text-sm placeholder-[#A1A1AA] outline-none focus:border-[#D97706]">
+                    <p id="phoneFormatNote" class="mt-1 hidden font-mono text-[10px] text-[#15803D]"></p>
                 </div>
             </div>
 
@@ -156,6 +158,98 @@
             btn.classList.toggle('peeking', isHidden);
         }
 
+        // Normalisasi & Validasi Nomor HP Indonesia (wajib diisi & otomatis jadi 628... tanpa +)
+        function validateAndNormalizeIndoPhone(raw) {
+            if (!raw || raw.trim() === '') {
+                return {
+                    valid: false,
+                    normalized: '',
+                    error: 'Nomor HP / WhatsApp wajib diisi. Masukkan nomor aktif Anda.'
+                };
+            }
+
+            let digits = raw.replace(/\D+/g, '');
+            if (digits.startsWith('08')) {
+                digits = '62' + digits.slice(1);
+            } else if (digits.startsWith('8')) {
+                digits = '62' + digits;
+            }
+
+            // Wajib prefix operator Indonesia resmi & panjang total 11-14 digit (628 + 8..11 digit)
+            const validPrefixRegex = /^628(1[1-9]|2[1-3]|3[1-8]|5[1-9]|7[7-8]|8[1-9]|9[5-9])\d{6,9}$/;
+            if (!validPrefixRegex.test(digits)) {
+                return {
+                    valid: false,
+                    normalized: digits,
+                    error: 'Nomor HP/WA tidak valid. Gunakan nomor seluler Indonesia asli (contoh: 0812xxxx atau 62812xxxx, 10–13 digit).'
+                };
+            }
+
+            const subscriber = digits.slice(2); // 8xxxxxxxxxx
+
+            // Tolak digit kembar
+            if (/^(\d)\1+$/.test(subscriber) || /(\d)\1{6,}/.test(subscriber)) {
+                return {
+                    valid: false,
+                    normalized: digits,
+                    error: 'Nomor HP/WA terdeteksi angka kembar tidak wajar. Masukkan nomor aktif Anda.'
+                };
+            }
+
+            // Tolak angka berurutan naik/turun (12345678, 123456789, 08123456789, dll.)
+            const asc = '01234567890123456789';
+            const desc = '98765432109876543210';
+            for (let i = 0; i <= subscriber.length - 6; i++) {
+                const chunk = subscriber.slice(i, i + 6);
+                if (asc.includes(chunk) || desc.includes(chunk)) {
+                    return {
+                        valid: false,
+                        normalized: digits,
+                        error: 'Nomor HP/WA terdeteksi asal-asalan (angka berurutan seperti 12345678). Gunakan nomor asli Anda.'
+                    };
+                }
+            }
+
+            // Tolak pola pasangan berulang (8121212121)
+            if (/^8(\d{2})\1{3,}/.test(subscriber)) {
+                return {
+                    valid: false,
+                    normalized: digits,
+                    error: 'Nomor HP/WA terdeteksi pola berulang tidak wajar. Masukkan nomor aktif Anda.'
+                };
+            }
+
+            return { valid: true, normalized: digits, error: null };
+        }
+
+        function formatIndoPhoneInput(inputEl) {
+            const noteEl = document.getElementById('phoneFormatNote');
+            const raw = inputEl.value.trim();
+            if (!raw) {
+                inputEl.classList.remove('border-[#DC2626]');
+                if (noteEl) noteEl.classList.add('hidden');
+                return false;
+            }
+
+            const res = validateAndNormalizeIndoPhone(raw);
+            if (!res.valid) {
+                inputEl.classList.add('border-[#DC2626]');
+                if (noteEl) {
+                    noteEl.innerText = res.error;
+                    noteEl.className = 'mt-1 text-[10px] leading-snug text-[#DC2626]';
+                }
+                return false;
+            }
+
+            inputEl.value = res.normalized;
+            inputEl.classList.remove('border-[#DC2626]');
+            if (noteEl) {
+                noteEl.innerText = 'Format WA terverifikasi: ' + res.normalized;
+                noteEl.className = 'mt-1 font-mono text-[10px] text-[#15803D]';
+            }
+            return true;
+        }
+
         function validatePasswordInline(forceShow = false) {
             const passInput = document.getElementById('regPass');
             const confInput = document.getElementById('regPassConf');
@@ -172,7 +266,6 @@
                 return false;
             }
 
-            // Wajib: Huruf kapital di awal, ada huruf kecil, ada angka, minimal 8 karakter (tidak boleh CAPSLOCK semua)
             const validFormat = /^[A-Z]/.test(pass) && /[a-z]/.test(pass) && /\d/.test(pass) && pass.length >= 8;
 
             if (!validFormat) {
@@ -199,7 +292,6 @@
             return pass === conf;
         }
 
-        // Validasi Anti-Spam & Email Anomali sebelum pakai kuota EmailJS
         function validateLegitEmail(email) {
             const parts = email.toLowerCase().trim().split('@');
             if (parts.length !== 2) return 'Format email tidak valid.';
@@ -225,7 +317,6 @@
             if (/(asdf|qwer|zxcv|hjkl|yuio|123456|abcdef|testing|spam|fake|dummy|asal)/i.test(local)) {
                 return 'Email terdeteksi tidak valid / asal-asalan. Masukkan alamat email asli Anda.';
             }
-            // Tolak ketikan acak keyboard seperti jahsbgdjabshjd (5+ huruf mati berturut-turut)
             if (/[bcdfghjklmnpqrstvwxyz]{5,}/i.test(lettersOnly)) {
                 return 'Nama email terlihat acak dan tidak wajar. Gunakan email pribadi Anda.';
             }
@@ -265,6 +356,7 @@
         function sendRegisterOtp(isResend = false) {
             const name = document.getElementById('regName').value.trim();
             const email = document.getElementById('regEmail').value.trim();
+            const phoneInput = document.getElementById('regPhone');
             const pass = document.getElementById('regPass').value;
             const conf = document.getElementById('regPassConf').value;
 
@@ -276,6 +368,14 @@
             if (emailError) {
                 return showStatus(emailError, true);
             }
+
+            const phoneCheck = validateAndNormalizeIndoPhone(phoneInput.value);
+            if (!phoneCheck.valid) {
+                phoneInput.classList.add('border-[#DC2626]');
+                phoneInput.focus();
+                return showStatus(phoneCheck.error, true);
+            }
+            phoneInput.value = phoneCheck.normalized;
 
             if (!validatePasswordInline(true)) {
                 if (pass && !conf) {
@@ -325,84 +425,86 @@
             if (inputOtp !== generatedOtp) {
                 return showStatus('Kode OTP salah! Periksa kembali email Anda.', true);
             }
+            const phoneInput = document.getElementById('regPhone');
+            const phoneCheck = validateAndNormalizeIndoPhone(phoneInput.value);
+            if (!phoneCheck.valid) {
+                return showStatus(phoneCheck.error, true);
+            }
+            phoneInput.value = phoneCheck.normalized;
             document.getElementById('registerForm').submit();
         }
     </script>
 
     <!-- Global Top Progress Bar & Button Loading Animation -->
-<div id="ogTopLoader" class="pointer-events-none fixed left-0 top-0 z-[9999] h-[3px] w-0 bg-[#D97706] shadow-[0_0_8px_#D97706] transition-all duration-300 ease-out"></div>
+    <div id="ogTopLoader" class="pointer-events-none fixed left-0 top-0 z-[9999] h-[3px] w-0 bg-[#D97706] shadow-[0_0_8px_#D97706] transition-all duration-300 ease-out"></div>
 
-<script>
-    (function () {
-        const loader = document.getElementById('ogTopLoader');
-        let loadInterval = null;
+    <script>
+        (function () {
+            const loader = document.getElementById('ogTopLoader');
+            let loadInterval = null;
 
-        function startTopLoader() {
-            if (!loader) return;
-            clearInterval(loadInterval);
-            loader.style.opacity = '1';
-            loader.style.width = '25%';
-            let progress = 25;
-            loadInterval = setInterval(() => {
-                if (progress < 88) {
-                    progress += Math.random() * 8;
-                    loader.style.width = progress + '%';
+            function startTopLoader() {
+                if (!loader) return;
+                clearInterval(loadInterval);
+                loader.style.opacity = '1';
+                loader.style.width = '25%';
+                let progress = 25;
+                loadInterval = setInterval(() => {
+                    if (progress < 88) {
+                        progress += Math.random() * 8;
+                        loader.style.width = progress + '%';
+                    }
+                }, 250);
+            }
+
+            document.addEventListener('click', function (e) {
+                const link = e.target.closest('a[href]');
+                if (!link) return;
+                const href = link.getAttribute('href');
+                if (!href || href.startsWith('#') || href.startsWith('javascript:') || link.target === '_blank' || e.ctrlKey || e.metaKey) return;
+                startTopLoader();
+            });
+
+            document.addEventListener('submit', function (e) {
+                const form = e.target;
+                if (e.defaultPrevented) return;
+                startTopLoader();
+
+                const btn = form.querySelector('button[type="submit"], button:not([type])');
+                if (btn && !btn.dataset.loadingAttached) {
+                    btn.dataset.loadingAttached = '1';
+                    btn.disabled = true;
+                    btn.classList.add('opacity-80', 'cursor-not-allowed');
+                    const originalHtml = btn.innerHTML;
+                    btn.innerHTML = `
+                        <span class="inline-flex items-center justify-center gap-2">
+                            <svg class="size-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                            </svg>
+                            <span>Memproses...</span>
+                        </span>
+                    `;
+                    setTimeout(() => {
+                        btn.disabled = false;
+                        btn.classList.remove('opacity-80', 'cursor-not-allowed');
+                        btn.innerHTML = originalHtml;
+                        delete btn.dataset.loadingAttached;
+                    }, 35000);
                 }
-            }, 250);
-        }
+            });
 
-        // Jalankan top bar saat berpindah halaman lewat link <a>
-        document.addEventListener('click', function (e) {
-            const link = e.target.closest('a[href]');
-            if (!link) return;
-            const href = link.getAttribute('href');
-            if (!href || href.startsWith('#') || href.startsWith('javascript:') || link.target === '_blank' || e.ctrlKey || e.metaKey) return;
-            startTopLoader();
-        });
-
-        // Jalankan top bar + animasi spinner pada tombol saat form disubmit
-        document.addEventListener('submit', function (e) {
-            const form = e.target;
-            if (e.defaultPrevented) return;
-            startTopLoader();
-
-            const btn = form.querySelector('button[type="submit"], button:not([type])');
-            if (btn && !btn.dataset.loadingAttached) {
-                btn.dataset.loadingAttached = '1';
-                btn.disabled = true;
-                btn.classList.add('opacity-80', 'cursor-not-allowed');
-                const originalHtml = btn.innerHTML;
-                btn.innerHTML = `
-                    <span class="inline-flex items-center justify-center gap-2">
-                        <svg class="size-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
-                            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
-                        </svg>
-                        <span>Memproses...</span>
-                    </span>
-                `;
-                // Fallback kembalikan tombol jika batal navigasi
-                setTimeout(() => {
-                    btn.disabled = false;
-                    btn.classList.remove('opacity-80', 'cursor-not-allowed');
-                    btn.innerHTML = originalHtml;
-                    delete btn.dataset.loadingAttached;
-                }, 12000);
-            }
-        });
-
-        window.addEventListener('pageshow', function () {
-            clearInterval(loadInterval);
-            if (loader) {
-                loader.style.width = '100%';
-                setTimeout(() => {
-                    loader.style.opacity = '0';
-                    loader.style.width = '0%';
-                }, 200);
-            }
-        });
-    })();
-</script>
-
+            window.addEventListener('pageshow', function () {
+                clearInterval(loadInterval);
+                if (loader) {
+                    loader.style.width = '100%';
+                    setTimeout(() => {
+                        loader.style.opacity = '0';
+                        loader.style.width = '0%';
+                    }, 200);
+                }
+            });
+        })();
+    </script>
 </body>
 </html>

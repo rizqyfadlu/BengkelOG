@@ -10,16 +10,10 @@ use App\Models\ServiceLog;
 use App\Models\ExecutiveBroadcast;
 use App\Models\FuelLog;
 use App\Models\AuditLog;
-use App\Services\AuditLogger;
-use App\Services\FuelEfficiencyService;
+use App\Models\User;
 
 class DashboardController extends Controller
 {
-    public function __construct(
-        private readonly FuelEfficiencyService $fuelEfficiencyService,
-        private readonly AuditLogger $auditLogger,
-    ) {
-    }
     private function getRealIp(Request $request): string
     {
         $candidates = [
@@ -61,10 +55,9 @@ class DashboardController extends Controller
 
         $broadcast = ExecutiveBroadcast::where('is_active', true)->latest()->first();
         $overdueCount = $activeVehicle ? $activeVehicle->reminders->where('status', 'jatuh_tempo')->count() : 0;
-        $fuelStats = $this->fuelEfficiencyService->calculateForVehicle($activeVehicle);
 
         return view('dashboard.index', compact(
-            'user', 'vehicles', 'activeVehicle', 'monthlySpend', 'monthlyFuelSpend', 'broadcast', 'overdueCount', 'fuelStats'
+            'user', 'vehicles', 'activeVehicle', 'monthlySpend', 'monthlyFuelSpend', 'broadcast', 'overdueCount'
         ));
     }
 
@@ -100,16 +93,12 @@ class DashboardController extends Controller
 
         $roleLabel = strtoupper($user->role);
         $jenisLabel = ucfirst($data['vehicle_type']);
-        $this->auditLogger->log(
-            request: $request,
-            action: "[{$roleLabel}] Menambahkan {$jenisLabel}: {$vehicle->brand_model} ({$vehicle->plate_number})",
-            target: 'Garasi Pengguna',
-            auditableType: Vehicle::class,
-            auditableId: $vehicle->id,
-            oldValues: null,
-            newValues: $vehicle->only(['vehicle_type', 'brand_model', 'plate_number', 'current_odometer']),
-            userId: $user->id,
-        );
+        AuditLog::create([
+            'user_id' => $user->id,
+            'action' => "[{$roleLabel}] Menambahkan {$jenisLabel}: {$vehicle->brand_model} ({$vehicle->plate_number})",
+            'target' => 'Garasi Pengguna',
+            'ip_address' => $this->getRealIp($request),
+        ]);
 
         return redirect()->route('dashboard', ['vehicle_id' => $vehicle->id])
             ->with('success', 'Kendaraan & masa berlaku STNK berhasil ditambahkan ke garasi!');
@@ -117,7 +106,7 @@ class DashboardController extends Controller
 
     public function storeFuel(Request $request, Vehicle $vehicle)
     {
-        $this->authorize('update', $vehicle);
+        abort_if($vehicle->user_id !== auth()->id(), 403);
 
         $data = $request->validate([
             'fill_date' => 'required|date',
@@ -127,17 +116,7 @@ class DashboardController extends Controller
             'fuel_type' => 'required|string|max:50',
         ]);
 
-        $fuelLog = $vehicle->fuelLogs()->create($data);
-
-        $this->auditLogger->log(
-            request: $request,
-            action: "Mencatat pengisian BBM {$vehicle->brand_model} ({$fuelLog->fuel_type})",
-            target: 'FuelLog #' . $fuelLog->id,
-            auditableType: FuelLog::class,
-            auditableId: $fuelLog->id,
-            oldValues: null,
-            newValues: $fuelLog->only(['fill_date', 'odometer', 'liters', 'total_price', 'fuel_type']),
-        );
+        $vehicle->fuelLogs()->create($data);
 
         if ($data['odometer'] > $vehicle->current_odometer) {
             $vehicle->update(['current_odometer' => $data['odometer']]);
@@ -151,30 +130,17 @@ class DashboardController extends Controller
             ->with('oil_due_alert', $hasOverdue);
     }
 
-    public function destroyFuel(Request $request, FuelLog $fuelLog)
+    public function destroyFuel(FuelLog $fuelLog)
     {
-        $this->authorize('update', $fuelLog->vehicle);
-
-        $oldValues = $fuelLog->only(['id', 'vehicle_id', 'fill_date', 'odometer', 'liters', 'total_price', 'fuel_type']);
-        $fuelId = $fuelLog->id;
+        abort_if($fuelLog->vehicle->user_id !== auth()->id(), 403);
         $fuelLog->delete();
-
-        $this->auditLogger->log(
-            request: $request,
-            action: "Menghapus catatan pengisian BBM #{$fuelId}",
-            target: 'FuelLog #' . $fuelId,
-            auditableType: FuelLog::class,
-            auditableId: $fuelId,
-            oldValues: $oldValues,
-            newValues: null,
-        );
 
         return back()->with('success', 'Riwayat pengisian BBM berhasil dihapus.');
     }
 
     public function updateOdometer(Request $request, Vehicle $vehicle)
     {
-        $this->authorize('update', $vehicle);
+        abort_if($vehicle->user_id !== auth()->id(), 403);
 
         $data = $request->validate([
             'current_odometer' => 'required|integer|min:' . $vehicle->current_odometer,
@@ -248,13 +214,43 @@ class DashboardController extends Controller
     public function updateProfile(Request $request)
     {
         $user = auth()->user();
+        $normalizedPhone = null;
+        $normalizedWorkshopPhone = null;
+
         $data = $request->validate([
-            'name' => 'required|string|max:100',
-            'phone' => 'nullable|string|max:20',
+            'name' => 'required|string|min:3|max:100',
+            'phone' => [
+                'nullable',
+                'string',
+                'max:25',
+                function ($attribute, $value, $fail) use (&$normalizedPhone, $user) {
+                    $check = AuthController::normalizeAndValidateIndoPhone($value);
+                    if (!$check['valid']) {
+                        return $fail($check['error']);
+                    }
+                    $normalizedPhone = $check['normalized'];
+                    if ($normalizedPhone && User::where('phone', $normalizedPhone)->where('id', '!=', $user->id)->exists()) {
+                        return $fail('Nomor HP/WA ini sudah digunakan akun lain.');
+                    }
+                },
+            ],
             'favorite_workshop' => 'nullable|string|max:100',
-            'workshop_phone' => 'nullable|string|max:20',
+            'workshop_phone' => [
+                'nullable',
+                'string',
+                'max:25',
+                function ($attribute, $value, $fail) use (&$normalizedWorkshopPhone) {
+                    $check = AuthController::normalizeAndValidateIndoPhone($value);
+                    if (!$check['valid']) {
+                        return $fail('Nomor WA Bengkel tidak valid. Gunakan format seluler Indonesia (08xx / 628xx).');
+                    }
+                    $normalizedWorkshopPhone = $check['normalized'];
+                },
+            ],
         ]);
 
+        $data['phone'] = $normalizedPhone;
+        $data['workshop_phone'] = $normalizedWorkshopPhone;
         $data['vibration_enabled'] = $request->has('vibration_enabled');
         $user->update($data);
 

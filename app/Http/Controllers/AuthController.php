@@ -14,6 +14,73 @@ class AuthController extends Controller
         private readonly AuditLogger $auditLogger,
     ) {
     }
+
+    public static function normalizeAndValidateIndoPhone(?string $rawPhone): array
+    {
+        if ($rawPhone === null || trim($rawPhone) === '') {
+            return ['valid' => true, 'normalized' => null, 'error' => null];
+        }
+
+        // Bersihkan semua karakter selain angka
+        $digits = preg_replace('/\D+/', '', $rawPhone);
+
+        // Normalisasi awalan ke 628...
+        if (str_starts_with($digits, '08')) {
+            $digits = '62' . substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62' . $digits;
+        }
+
+        // Wajib diawali 628 + prefix operator seluler resmi Indonesia (Telkomsel, Indosat, XL, Axis, Tri, Smartfren, By.U)
+        if (!preg_match('/^628(1[1-9]|2[1-3]|3[1-8]|5[1-9]|7[7-8]|8[1-9]|9[5-9])\d{6,9}$/', $digits)) {
+            return [
+                'valid' => false,
+                'normalized' => null,
+                'error' => 'Nomor HP/WA tidak valid. Gunakan nomor seluler Indonesia asli (contoh: 0812xxxx atau 62812xxxx, 10–13 digit).',
+            ];
+        }
+
+        $subscriber = substr($digits, 2); // bagian 8xxxxxxxxxx
+
+        // Tolak digit kembar semua (mis. 8111111111, 8222222222) atau 7+ digit berulang berturut-turut
+        if (preg_match('/^(\d)\1+$/', $subscriber) || preg_match('/(\d)\1{6,}/', $subscriber)) {
+            return [
+                'valid' => false,
+                'normalized' => null,
+                'error' => 'Nomor HP/WA terdeteksi tidak wajar (angka kembar berulang). Masukkan nomor asli Anda.',
+            ];
+        }
+
+        // Tolak deret angka berurutan naik/turun seperti 12345678, 123456789, 8123456789, 8987654321
+        $ascending  = '01234567890123456789';
+        $descending = '98765432109876543210';
+        for ($i = 0; $i <= strlen($subscriber) - 6; $i++) {
+            $chunk = substr($subscriber, $i, 6);
+            if (str_contains($ascending, $chunk) || str_contains($descending, $chunk)) {
+                return [
+                    'valid' => false,
+                    'normalized' => null,
+                    'error' => 'Nomor HP/WA terdeteksi asal-asalan (angka berurutan seperti 12345678). Gunakan nomor aktif Anda.',
+                ];
+            }
+        }
+
+        // Tolak pola pasangan berulang seperti 8121212121
+        if (preg_match('/^8(\d{2})\1{3,}/', $subscriber)) {
+            return [
+                'valid' => false,
+                'normalized' => null,
+                'error' => 'Nomor HP/WA terdeteksi pola berulang tidak wajar. Masukkan nomor aktif Anda.',
+            ];
+        }
+
+        return [
+            'valid' => true,
+            'normalized' => $digits, // Format bersih 628xxxxxxxxxx (tanpa +)
+            'error' => null,
+        ];
+    }
+
     public function showLogin()
     {
         return view('auth.login');
@@ -43,6 +110,8 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
+        $normalizedPhone = null;
+
         $data = $request->validate([
             'name' => ['required', 'string', 'min:3', 'max:100'],
             'email' => [
@@ -73,7 +142,21 @@ class AuthController extends Controller
                     }
                 },
             ],
-            'phone' => ['nullable', 'string', 'max:25'],
+            'phone' => [
+                'nullable',
+                'string',
+                'max:25',
+                function ($attribute, $value, $fail) use (&$normalizedPhone) {
+                    $check = self::normalizeAndValidateIndoPhone($value);
+                    if (!$check['valid']) {
+                        return $fail($check['error']);
+                    }
+                    $normalizedPhone = $check['normalized'];
+                    if ($normalizedPhone && User::where('phone', $normalizedPhone)->exists()) {
+                        return $fail('Nomor HP/WA ini sudah terdaftar pada akun lain.');
+                    }
+                },
+            ],
             'password' => [
                 'required',
                 'string',
@@ -100,7 +183,7 @@ class AuthController extends Controller
         $user = User::create([
             'name' => $data['name'],
             'email' => $email,
-            'phone' => $data['phone'] ?? null,
+            'phone' => $normalizedPhone,
             'password' => Hash::make($data['password']),
             'role' => $role,
         ]);
@@ -115,6 +198,7 @@ class AuthController extends Controller
             newValues: [
                 'name' => $user->name,
                 'email' => $user->email,
+                'phone' => $user->phone,
                 'role' => $user->role,
             ],
             userId: $user->id,
