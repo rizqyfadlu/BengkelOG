@@ -204,19 +204,40 @@
     (function () {
         const loader = document.getElementById('ogTopLoader');
         let loadInterval = null;
+        let loadTimeout = null;
 
-        function startTopLoader() {
+        function stopTopLoader() {
+            clearInterval(loadInterval);
+            clearTimeout(loadTimeout);
+            if (loader) {
+                loader.style.width = '100%';
+                setTimeout(() => {
+                    loader.style.opacity = '0';
+                    loader.style.width = '0%';
+                }, 200);
+            }
+        }
+
+        function startTopLoader(onTimeoutReset) {
             if (!loader) return;
             clearInterval(loadInterval);
+            clearTimeout(loadTimeout);
             loader.style.opacity = '1';
-            loader.style.width = '25%';
-            let progress = 25;
+            loader.style.width = '20%';
+            let progress = 20;
+
             loadInterval = setInterval(() => {
-                if (progress < 88) {
-                    progress += Math.random() * 8;
-                    loader.style.width = progress + '%';
+                if (progress < 92) {
+                    progress += (92 - progress) * 0.08;
+                    loader.style.width = progress.toFixed(1) + '%';
                 }
-            }, 250);
+            }, 300);
+
+            // Sinkronkan batas waktu maksimal (35 detik) untuk top bar & tombol
+            loadTimeout = setTimeout(() => {
+                stopTopLoader();
+                if (typeof onTimeoutReset === 'function') onTimeoutReset();
+            }, 35000);
         }
 
         document.addEventListener('click', function (e) {
@@ -230,16 +251,17 @@
         document.addEventListener('submit', function (e) {
             const form = e.target;
             if (e.defaultPrevented) return;
-            startTopLoader();
 
             const btn = form.querySelector('button[type="submit"], button:not([type])');
+            let resetBtnFn = null;
+
             if (btn && !btn.dataset.loadingAttached) {
                 btn.dataset.loadingAttached = '1';
                 btn.disabled = true;
-                btn.classList.add('opacity-80', 'cursor-not-allowed');
+                btn.classList.add('opacity-80', 'cursor-not-allowed', 'animate-pulse');
                 const originalHtml = btn.innerHTML;
                 btn.innerHTML = `
-                    <span class="inline-flex items-center justify-center gap-2">
+                    <span class="notranslate inline-flex items-center justify-center gap-2">
                         <svg class="size-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
                             <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
@@ -247,25 +269,18 @@
                         <span>Memproses...</span>
                     </span>
                 `;
-                setTimeout(() => {
+                resetBtnFn = () => {
                     btn.disabled = false;
-                    btn.classList.remove('opacity-80', 'cursor-not-allowed');
+                    btn.classList.remove('opacity-80', 'cursor-not-allowed', 'animate-pulse');
                     btn.innerHTML = originalHtml;
                     delete btn.dataset.loadingAttached;
-                }, 12000);
+                };
             }
+
+            startTopLoader(resetBtnFn);
         });
 
-        window.addEventListener('pageshow', function () {
-            clearInterval(loadInterval);
-            if (loader) {
-                loader.style.width = '100%';
-                setTimeout(() => {
-                    loader.style.opacity = '0';
-                    loader.style.width = '0%';
-                }, 200);
-            }
-        });
+        window.addEventListener('pageshow', stopTopLoader);
     })();
 </script>
 </body>

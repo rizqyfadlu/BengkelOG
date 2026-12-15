@@ -172,14 +172,14 @@
             </section>
 
             <!-- Manajemen Role Admin & Hapus Akun -->
-            <section class="overflow-hidden rounded-xl border border-line bg-paper">
+            <section id="ownerUsersSection" class="overflow-hidden rounded-xl border border-line bg-paper">
                 <div class="border-b border-line px-5 py-3.5">
                     <h2 class="font-semibold">Kontrol Akses, Promosi Admin & Akun</h2>
                     <p class="text-xs text-muted">Hanya Owner yang dapat mengangkat Admin atau menghapus akun pengguna.</p>
                 </div>
                 <ul class="max-h-96 divide-y divide-line overflow-y-auto">
                     @foreach($users as $usr)
-                    <li x-data="{ editingName: false, editingPin: false }" class="px-5 py-3">
+                    <li id="owner-user-row-{{ $usr->id }}" x-data="{ editingName: false, editingPin: false }" class="px-5 py-3 transition-colors duration-300">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="truncate text-sm font-medium">{{ $usr->name }} <span class="font-mono text-[11px] text-muted">({{ $usr->vehicles_count }} unit)</span></p>
@@ -328,16 +328,31 @@
             </div>
         </section>
 
-<!-- Audit Log Aktivitas Sistem (Gaya Khas Bengkel OG) -->
+<!-- Audit Log Aktivitas Sistem (Proporsional & Nama di Aktivitas Bisa Dipencet) -->
         <section
             x-data="{
                 diffModalOpen: false,
                 selectedLog: null,
+                targetModalOpen: false,
+                selectedTargetUser: null,
                 selectedIds: [],
                 allIds: @js($auditLogs->pluck('id')->values()),
                 openDiff(log) {
                     this.selectedLog = log;
                     this.diffModalOpen = true;
+                },
+                openTargetUser(userDetail) {
+                    this.selectedTargetUser = userDetail;
+                    this.targetModalOpen = true;
+                },
+                jumpToUserRow(userId) {
+                    this.targetModalOpen = false;
+                    const row = document.getElementById('owner-user-row-' + userId);
+                    if (row) {
+                        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        row.classList.add('bg-amber-soft');
+                        setTimeout(() => row.classList.remove('bg-amber-soft'), 2200);
+                    }
                 },
                 diffKeys(log) {
                     const oldObj = (log && log.old_values && typeof log.old_values === 'object') ? log.old_values : {};
@@ -365,12 +380,11 @@
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 md:px-5">
                 <div>
                     <h2 class="font-semibold">Live Audit Log Aktivitas Pengelola</h2>
-                    <p class="text-xs text-muted">Rekam jejak otomatis setiap perubahan data master oleh Admin maupun Owner.</p>
+                    <p class="text-xs text-muted">Klik nama user pada kolom aktivitas untuk melihat identitas email permanennya.</p>
                 </div>
 
                 @if($auditLogs->count() > 0)
                     <div class="flex flex-wrap items-center gap-2">
-                        <!-- Aksi saat ada log yang dicentang -->
                         <template x-if="selectedIds.length > 0">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="rounded-lg border border-amber/30 bg-amber-wash px-2.5 py-1.5 font-mono text-xs font-semibold text-amber-dark">
@@ -404,7 +418,6 @@
                             </div>
                         </template>
 
-                        <!-- Tombol Hapus Semua saat belum ada yang dicentang -->
                         <template x-if="selectedIds.length === 0">
                             <form method="POST" action="{{ route('owner.audit-logs.clear') }}" onsubmit="return confirm('Hapus SEMUA riwayat Audit Log secara permanen?');">
                                 @csrf
@@ -422,7 +435,7 @@
                 <table class="w-full min-w-[680px] text-sm">
                     <thead>
                         <tr class="border-b border-line bg-sunken text-left text-xs font-medium text-muted">
-                            <th class="w-10 px-4 py-2.5 text-center md:px-5">
+                            <th class="w-10 px-3 py-2.5 text-center md:px-4">
                                 @if($auditLogs->count() > 0)
                                     <input
                                         type="checkbox"
@@ -438,25 +451,59 @@
                             <th class="px-3 py-2.5">Aktivitas</th>
                             <th class="px-3 py-2.5">Target</th>
                             <th class="px-3 py-2.5 text-right">IP Address</th>
-                            <th class="px-4 py-2.5 text-right md:px-5">Aksi</th>
+                            <th class="px-3 py-2.5 text-right md:px-4">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-line">
                         @forelse($auditLogs as $log)
                         @php
+                            // Bersihkan email yang mungkin ikut terekam di teks log lama agar ringkas
+                            $cleanAction = preg_replace('/\s*\([^\s@]+@[^\s@]+\)/', '', $log->action);
+
                             $logPayload = [
-                                'action' => $log->action,
-                                'actor' => $log->user->name ?? 'System',
+                                'action' => $cleanAction,
+                                'actor' => $log->user ? "{$log->user->name} ({$log->user->email})" : 'System',
                                 'time' => $log->created_at->format('d M Y H:i:s'),
                                 'ip' => $log->ip_address ?? '-',
-                                'target' => $log->target ?? '-',
+                                'target' => $log->short_target ?? ($log->target ?? '-'),
                                 'user_agent' => $log->user_agent ?? '-',
                                 'old_values' => $log->old_values,
                                 'new_values' => $log->new_values,
                             ];
+
+                            $actorDetail = $log->user ? [
+                                'id' => $log->user->id,
+                                'name' => $log->user->name,
+                                'email' => $log->user->email,
+                                'phone' => $log->user->phone ?: '-',
+                                'role' => strtoupper($log->user->role),
+                                'vehicles_count' => $log->user->vehicles()->count(),
+                                'joined_at' => $log->user->created_at ? $log->user->created_at->format('d M Y H:i') : '-',
+                                'exists' => true,
+                            ] : null;
+
+                            // Buat nama user di dalam kalimat Aktivitas otomatis bisa dipencet
+                            $actionHtml = e($cleanAction);
+                            if ($log->target_user_detail) {
+                                $candidates = array_filter(array_unique([
+                                    $log->target_user_detail['name'] ?? null,
+                                    is_array($log->old_values) ? ($log->old_values['name'] ?? null) : null,
+                                    is_array($log->new_values) ? ($log->new_values['name'] ?? null) : null,
+                                ]));
+                                usort($candidates, fn($a, $b) => strlen($b) <=> strlen($a));
+
+                                foreach ($candidates as $cand) {
+                                    $escapedCand = e($cand);
+                                    if ($escapedCand !== '' && str_contains($actionHtml, $escapedCand)) {
+                                        $btnHtml = '<button type="button" @click=\'openTargetUser(' . e(json_encode($log->target_user_detail)) . ')\' title="Klik untuk melihat identitas pemilik akun" class="inline-flex items-center rounded bg-amber-soft px-1.5 py-0.5 font-semibold text-amber-dark underline decoration-amber/60 underline-offset-2 transition-colors hover:bg-amber hover:text-white">' . $escapedCand . '</button>';
+                                        $actionHtml = preg_replace('/' . preg_quote($escapedCand, '/') . '/', $btnHtml, $actionHtml, 1);
+                                        break;
+                                    }
+                                }
+                            }
                         @endphp
                         <tr :class="selectedIds.includes({{ $log->id }}) ? 'bg-amber-wash/70' : ''" class="transition-colors">
-                            <td class="px-4 py-3 text-center md:px-5">
+                            <td class="px-3 py-3 text-center md:px-4">
                                 <input
                                     type="checkbox"
                                     value="{{ $log->id }}"
@@ -466,14 +513,28 @@
                                 >
                             </td>
                             <td class="whitespace-nowrap px-3 py-3 font-mono text-xs text-muted">{{ $log->created_at->format('d M Y H:i') }}</td>
-                            <td class="px-3 py-3 font-medium">{{ $log->user->name ?? 'System' }}</td>
+                            <td class="px-3 py-3">
+                                @if($actorDetail)
+                                    <button
+                                        type="button"
+                                        @click='openTargetUser(@json($actorDetail))'
+                                        class="text-left group"
+                                        title="Klik untuk lihat profil pengelola"
+                                    >
+                                        <p class="font-medium text-ink group-hover:text-amber-dark group-hover:underline">{{ $log->user->name }}</p>
+                                        <p class="font-mono text-[11px] text-muted">{{ $log->user->email }}</p>
+                                    </button>
+                                @else
+                                    <span class="font-medium">System</span>
+                                @endif
+                            </td>
                             <td class="px-3 py-3 text-ink-2">
-                                <span>{{ $log->action }}</span>
+                                <span>{!! $actionHtml !!}</span>
                                 <x-anomaly-badge :anomalies="$log->anomalies ?? []" />
                             </td>
-                            <td class="px-3 py-3 font-mono text-xs text-muted">{{ $log->target }}</td>
-                            <td class="px-3 py-3 text-right font-mono text-xs text-muted">{{ $log->ip_address }}</td>
-                            <td class="whitespace-nowrap px-4 py-3 text-right md:px-5">
+                            <td class="whitespace-nowrap px-3 py-3 font-mono text-xs text-muted">{{ $log->short_target }}</td>
+                            <td class="whitespace-nowrap px-3 py-3 text-right font-mono text-xs text-muted">{{ $log->ip_address }}</td>
+                            <td class="whitespace-nowrap px-3 py-3 text-right md:px-4">
                                 <div class="inline-flex items-center gap-1.5">
                                     <button
                                         type="button"
@@ -499,6 +560,71 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+
+            <!-- Modal Detail Identitas Akun saat Nama di Aktivitas / Pengelola diklik -->
+            <div
+                x-show="targetModalOpen"
+                x-cloak
+                @keydown.escape.window="targetModalOpen = false"
+                class="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4"
+            >
+                <div @click.outside="targetModalOpen = false" class="w-full max-w-md rounded-2xl border border-line bg-paper p-5 shadow-xl md:p-6">
+                    <div class="flex items-start justify-between gap-3 border-b border-line pb-3">
+                        <div>
+                            <span class="rounded bg-amber-soft px-2 py-0.5 font-mono text-[10px] font-bold text-amber-dark">IDENTITAS AKUN</span>
+                            <h3 class="mt-1 text-base font-bold text-ink" x-text="selectedTargetUser?.name"></h3>
+                            <p class="font-mono text-xs text-muted" x-text="selectedTargetUser?.email"></p>
+                        </div>
+                        <button type="button" @click="targetModalOpen = false" class="rounded-lg p-1 text-muted hover:bg-canvas hover:text-ink">
+                            <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="mt-4 space-y-2.5 text-xs">
+                        <div class="flex items-center justify-between rounded-lg border border-line bg-sunken px-3 py-2">
+                            <span class="text-muted">ID Database</span>
+                            <span class="font-mono font-semibold text-ink" x-text="'User #' + (selectedTargetUser?.id ?? '-')"></span>
+                        </div>
+                        <div class="flex items-center justify-between rounded-lg border border-line bg-sunken px-3 py-2">
+                            <span class="text-muted">Role Aktif</span>
+                            <span class="rounded bg-ink px-2 py-0.5 font-mono text-[11px] font-semibold text-white" x-text="selectedTargetUser?.role"></span>
+                        </div>
+                        <div class="flex items-center justify-between rounded-lg border border-line bg-sunken px-3 py-2">
+                            <span class="text-muted">Nomor HP / WA</span>
+                            <span class="font-mono font-medium text-ink" x-text="selectedTargetUser?.phone"></span>
+                        </div>
+                        <div class="flex items-center justify-between rounded-lg border border-line bg-sunken px-3 py-2">
+                            <span class="text-muted">Total Kendaraan</span>
+                            <span class="font-mono font-medium text-ink" x-text="(selectedTargetUser?.vehicles_count ?? 0) + ' unit'"></span>
+                        </div>
+                        <div class="flex items-center justify-between rounded-lg border border-line bg-sunken px-3 py-2">
+                            <span class="text-muted">Tanggal Terdaftar</span>
+                            <span class="font-mono text-ink" x-text="selectedTargetUser?.joined_at"></span>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 flex items-center justify-end gap-2 border-t border-line pt-3">
+                        <template x-if="selectedTargetUser?.exists">
+                            <button
+                                type="button"
+                                @click="jumpToUserRow(selectedTargetUser.id)"
+                                class="rounded-lg bg-amber px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-dark"
+                            >
+                                Sorot di Daftar User
+                            </button>
+                        </template>
+                        <button
+                            type="button"
+                            @click="targetModalOpen = false"
+                            class="rounded-lg border border-line-strong bg-canvas px-3.5 py-2 text-xs font-medium text-ink hover:bg-sunken"
+                        >
+                            Tutup
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <x-audit-diff-modal />

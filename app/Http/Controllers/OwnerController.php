@@ -22,6 +22,7 @@ class OwnerController extends Controller
         private readonly AuditLogger $auditLogger,
     ) {
     }
+
     private function getRealIp(Request $request): string
     {
         $candidates = [
@@ -97,11 +98,54 @@ class OwnerController extends Controller
             ->orderByRaw("CASE WHEN role='owner' THEN 1 WHEN role='admin' THEN 2 ELSE 3 END")
             ->get();
 
+        $usersById = $users->keyBy('id');
+
         $this->authorize('viewAny', AuditLog::class);
 
         $allVehicles = Vehicle::with('user')->latest()->get();
-        $auditLogs = AuditLog::with('user')->latest()->take(25)->get()->map(function (AuditLog $log) {
+        $auditLogs = AuditLog::with('user')->latest()->take(25)->get()->map(function (AuditLog $log) use ($usersById) {
             $log->anomalies = $this->auditLogger->detectAnomalies($log);
+
+            // Siapkan data detail user target untuk pop-up ketika nama di Aktivitas dipencet
+            $targetUserId = null;
+            if ($log->auditable_type === User::class && $log->auditable_id) {
+                $targetUserId = (int) $log->auditable_id;
+            } elseif ($log->target && preg_match('/^User #(\d+)/', $log->target, $m)) {
+                $targetUserId = (int) $m[1];
+            }
+
+            $targetUser = $targetUserId ? $usersById->get($targetUserId) : null;
+            if ($targetUser) {
+                $log->short_target = "User #{$targetUser->id}";
+                $log->target_user_detail = [
+                    'id' => $targetUser->id,
+                    'name' => $targetUser->name,
+                    'email' => $targetUser->email,
+                    'phone' => $targetUser->phone ?: '-',
+                    'role' => strtoupper($targetUser->role),
+                    'vehicles_count' => $targetUser->vehicles_count ?? 0,
+                    'joined_at' => $targetUser->created_at ? $targetUser->created_at->format('d M Y H:i') : '-',
+                    'exists' => true,
+                ];
+            } elseif ($targetUserId) {
+                $oldName = is_array($log->old_values) ? ($log->old_values['name'] ?? null) : null;
+                $oldEmail = is_array($log->old_values) ? ($log->old_values['email'] ?? null) : null;
+                $log->short_target = "User #{$targetUserId}";
+                $log->target_user_detail = [
+                    'id' => $targetUserId,
+                    'name' => $oldName ?? "User #{$targetUserId}",
+                    'email' => $oldEmail ?? 'Akun sudah dihapus permanen',
+                    'phone' => '-',
+                    'role' => 'TERHAPUS',
+                    'vehicles_count' => 0,
+                    'joined_at' => '-',
+                    'exists' => false,
+                ];
+            } else {
+                $log->short_target = $log->target;
+                $log->target_user_detail = null;
+            }
+
             return $log;
         });
         $activeBroadcast = ExecutiveBroadcast::where('is_active', true)->latest()->first();
@@ -177,7 +221,7 @@ class OwnerController extends Controller
         $this->auditLogger->log(
             request: $request,
             action: 'Memperbarui PIN Keamanan Owner',
-            target: 'Keamanan Owner',
+            target: 'User #' . $user->id,
             auditableType: User::class,
             auditableId: $user->id,
             userId: $user->id,
@@ -250,8 +294,8 @@ class OwnerController extends Controller
             target: 'User #' . $user->id,
             auditableType: User::class,
             auditableId: $user->id,
-            oldValues: ['name' => $user->name, 'role' => $oldRole],
-            newValues: ['name' => $user->name, 'role' => $data['role']],
+            oldValues: ['name' => $user->name, 'email' => $user->email, 'role' => $oldRole],
+            newValues: ['name' => $user->name, 'email' => $user->email, 'role' => $data['role']],
         );
 
         return redirect()->route('owner.index')->with('success', "Role {$user->name} berhasil diubah menjadi {$data['role']}.");
@@ -270,12 +314,12 @@ class OwnerController extends Controller
 
         $this->auditLogger->log(
             request: $request,
-            action: "Mengubah nama profil {$oldName} menjadi {$newName}",
+            action: "Mengubah nama profil \"{$oldName}\" menjadi \"{$newName}\"",
             target: 'User #' . $user->id,
             auditableType: User::class,
             auditableId: $user->id,
-            oldValues: ['name' => $oldName],
-            newValues: ['name' => $newName],
+            oldValues: ['name' => $oldName, 'email' => $user->email],
+            newValues: ['name' => $newName, 'email' => $user->email],
         );
 
         return redirect()->route('owner.index')->with('success', "Nama profil berhasil diubah menjadi {$newName}.");
@@ -315,7 +359,7 @@ class OwnerController extends Controller
         $this->auditLogger->log(
             request: $request,
             action: "Menghapus akun pengguna: {$name}",
-            target: 'User Management',
+            target: 'User #' . $userId,
             auditableType: User::class,
             auditableId: $userId,
             oldValues: $oldValues,
