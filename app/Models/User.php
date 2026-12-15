@@ -11,10 +11,10 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name', 'email', 'phone', 'role', 'vibration_enabled',
-        'favorite_workshop', 'workshop_phone', 'password', 'owner_pin',
+        'favorite_workshop', 'workshop_phone', 'password', 'owner_pin', 'admin_pin',
     ];
 
-    protected $hidden = ['remember_token', 'owner_pin'];
+    protected $hidden = ['remember_token', 'owner_pin', 'admin_pin'];
 
     public function isOwner(): bool
     {

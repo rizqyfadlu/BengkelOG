@@ -179,31 +179,96 @@
                 </div>
                 <ul class="max-h-96 divide-y divide-line overflow-y-auto">
                     @foreach($users as $usr)
-                    <li class="flex items-center justify-between gap-3 px-5 py-3">
-                        <div class="min-w-0">
-                            <p class="truncate text-sm font-medium">{{ $usr->name }} <span class="font-mono text-[11px] text-muted">({{ $usr->vehicles_count }} unit)</span></p>
-                            <p class="truncate font-mono text-xs text-muted">{{ $usr->email }}</p>
-                        </div>
-                        @if($usr->role === 'owner')
-                            <span class="rounded bg-ink px-2.5 py-1 font-mono text-xs font-semibold text-white">OWNER</span>
-                        @else
-                            <div class="flex items-center gap-1.5">
-                                <form method="POST" action="{{ route('owner.users.role', $usr) }}" class="flex items-center gap-1.5">
-                                    @csrf
-                                    <select name="role" class="rounded border border-line-strong bg-canvas px-2 py-1 font-mono text-xs">
-                                        <option value="user" {{ $usr->role === 'user' ? 'selected' : '' }}>USER</option>
-                                        <option value="admin" {{ $usr->role === 'admin' ? 'selected' : '' }}>ADMIN</option>
-                                    </select>
-                                    <button type="submit" class="rounded bg-ink px-2.5 py-1 text-xs font-medium text-white hover:bg-ink-2">Ubah</button>
-                                </form>
-                                <form method="POST" action="{{ route('owner.users.destroy', $usr) }}" onsubmit="return confirm('Hapus permanen akun {{ $usr->name }} beserta seluruh data kendaraannya?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="rounded border border-danger-line bg-danger-soft px-2 py-1 text-xs font-medium text-danger hover:bg-danger hover:text-white" title="Hapus Pengguna">
-                                        Hapus
-                                    </button>
-                                </form>
+                    <li x-data="{ editingName: false, editingPin: false }" class="px-5 py-3">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-medium">{{ $usr->name }} <span class="font-mono text-[11px] text-muted">({{ $usr->vehicles_count }} unit)</span></p>
+                                <p class="truncate font-mono text-xs text-muted">{{ $usr->email }}</p>
                             </div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    @click="editingName = !editingName; editingPin = false"
+                                    class="rounded border border-line-strong bg-canvas px-2 py-1 text-xs font-medium text-ink-2 hover:bg-sunken"
+                                >
+                                    Edit Nama
+                                </button>
+                                @if($usr->role === 'admin')
+                                    <button
+                                        type="button"
+                                        @click="editingPin = !editingPin; editingName = false"
+                                        class="rounded border border-amber/40 bg-amber-soft px-2 py-1 text-xs font-medium text-amber-dark hover:bg-amber hover:text-white"
+                                    >
+                                        Ubah PIN
+                                    </button>
+                                @endif
+                                @if($usr->role === 'owner')
+                                    <span class="rounded bg-ink px-2.5 py-1 font-mono text-xs font-semibold text-white">OWNER</span>
+                                @else
+                                    <form method="POST" action="{{ route('owner.users.role', $usr) }}" class="flex items-center gap-1.5">
+                                        @csrf
+                                        <select name="role" class="rounded border border-line-strong bg-canvas px-2 py-1 font-mono text-xs">
+                                            <option value="user" {{ $usr->role === 'user' ? 'selected' : '' }}>USER</option>
+                                            <option value="admin" {{ $usr->role === 'admin' ? 'selected' : '' }}>ADMIN</option>
+                                        </select>
+                                        <button type="submit" class="rounded bg-ink px-2.5 py-1 text-xs font-medium text-white hover:bg-ink-2">Ubah</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('owner.users.destroy', $usr) }}" onsubmit="return confirm('Hapus permanen akun {{ $usr->name }} beserta seluruh data kendaraannya?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="rounded border border-danger-line bg-danger-soft px-2 py-1 text-xs font-medium text-danger hover:bg-danger hover:text-white" title="Hapus Pengguna">
+                                            Hapus
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+
+                        <form
+                            x-show="editingName"
+                            x-cloak
+                            method="POST"
+                            action="{{ route('owner.users.name', $usr) }}"
+                            class="mt-2.5 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-sunken p-2.5"
+                        >
+                            @csrf
+                            @method('PATCH')
+                            <input
+                                type="text"
+                                name="name"
+                                value="{{ $usr->name }}"
+                                required
+                                maxlength="100"
+                                placeholder="Nama lengkap baru..."
+                                class="min-w-[180px] flex-1 rounded border border-line-strong bg-paper px-2.5 py-1 text-xs text-ink"
+                            >
+                            <button type="submit" class="rounded bg-ink px-3 py-1 text-xs font-medium text-white hover:bg-ink-2">Simpan Nama</button>
+                            <button type="button" @click="editingName = false" class="rounded border border-line-strong bg-paper px-2.5 py-1 text-xs text-ink-2">Batal</button>
+                        </form>
+
+                        @if($usr->role === 'admin')
+                            <form
+                                x-show="editingPin"
+                                x-cloak
+                                method="POST"
+                                action="{{ route('owner.users.admin-pin', $usr) }}"
+                                class="mt-2.5 flex flex-wrap items-center gap-2 rounded-lg border border-amber/30 bg-amber-wash p-2.5"
+                            >
+                                @csrf
+                                <input
+                                    type="password"
+                                    name="admin_pin"
+                                    inputmode="numeric"
+                                    pattern="[0-9]{4,6}"
+                                    minlength="4"
+                                    maxlength="6"
+                                    required
+                                    placeholder="PIN Admin baru (4-6 digit)"
+                                    class="min-w-[180px] flex-1 rounded border border-line-strong bg-paper px-2.5 py-1 font-mono text-xs text-ink"
+                                >
+                                <button type="submit" class="rounded bg-amber px-3 py-1 text-xs font-medium text-white hover:bg-amber-dark">Simpan PIN</button>
+                                <button type="button" @click="editingPin = false" class="rounded border border-line-strong bg-paper px-2.5 py-1 text-xs text-ink-2">Batal</button>
+                            </form>
                         @endif
                     </li>
                     @endforeach
@@ -264,7 +329,27 @@
         </section>
 
         <!-- Audit Log Aktivitas Sistem (Hapus Satuan & Hapus Semua Khusus Owner) -->
-        <section class="overflow-hidden rounded-xl border border-line bg-paper">
+        <section
+            x-data="{
+                diffModalOpen: false,
+                selectedLog: null,
+                openDiff(log) {
+                    this.selectedLog = log;
+                    this.diffModalOpen = true;
+                },
+                diffKeys(log) {
+                    const oldObj = (log && log.old_values && typeof log.old_values === 'object') ? log.old_values : {};
+                    const newObj = (log && log.new_values && typeof log.new_values === 'object') ? log.new_values : {};
+                    return Array.from(new Set([...Object.keys(oldObj), ...Object.keys(newObj)]));
+                },
+                formatVal(val) {
+                    if (val === undefined || val === null || val === '') return '(kosong)';
+                    if (typeof val === 'object') return JSON.stringify(val);
+                    return String(val);
+                }
+            }"
+            class="overflow-hidden rounded-xl border border-line bg-paper"
+        >
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 md:px-5">
                 <div>
                     <h2 class="font-semibold">Live Audit Log Aktivitas Pengelola</h2>
@@ -294,20 +379,44 @@
                     </thead>
                     <tbody class="divide-y divide-line">
                         @forelse($auditLogs as $log)
+                        @php
+                            $logPayload = [
+                                'action' => $log->action,
+                                'actor' => $log->user->name ?? 'System',
+                                'time' => $log->created_at->format('d M Y H:i:s'),
+                                'ip' => $log->ip_address ?? '-',
+                                'target' => $log->target ?? '-',
+                                'user_agent' => $log->user_agent ?? '-',
+                                'old_values' => $log->old_values,
+                                'new_values' => $log->new_values,
+                            ];
+                        @endphp
                         <tr>
                             <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted md:px-5">{{ $log->created_at->format('d M Y H:i') }}</td>
                             <td class="px-3 py-3 font-medium">{{ $log->user->name ?? 'System' }}</td>
-                            <td class="px-3 py-3 text-ink-2">{{ $log->action }}</td>
+                            <td class="px-3 py-3 text-ink-2">
+                                <span>{{ $log->action }}</span>
+                                <x-anomaly-badge :anomalies="$log->anomalies ?? []" />
+                            </td>
                             <td class="px-3 py-3 font-mono text-xs text-muted">{{ $log->target }}</td>
                             <td class="px-3 py-3 text-right font-mono text-xs text-muted">{{ $log->ip_address }}</td>
                             <td class="whitespace-nowrap px-4 py-3 text-right md:px-5">
-                                <form method="POST" action="{{ route('owner.audit-logs.destroy', $log) }}" onsubmit="return confirm('Hapus catatan log ini?');" class="inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="rounded border border-line-strong bg-canvas px-2 py-1 text-xs font-medium text-ink-2 hover:border-danger-line hover:bg-danger-soft hover:text-danger">
-                                        Hapus
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click='openDiff(@json($logPayload))'
+                                        class="rounded border border-line-strong bg-canvas px-2 py-1 text-xs font-medium text-ink hover:bg-sunken"
+                                    >
+                                        Detail Perubahan
                                     </button>
-                                </form>
+                                    <form method="POST" action="{{ route('owner.audit-logs.destroy', $log) }}" onsubmit="return confirm('Hapus catatan log ini?');" class="inline">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="rounded border border-danger-line bg-danger-soft px-2 py-1 text-xs font-medium text-danger hover:bg-danger hover:text-white">
+                                            Hapus
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                         @empty
@@ -318,6 +427,8 @@
                     </tbody>
                 </table>
             </div>
+
+            <x-audit-diff-modal />
         </section>
     </div>
 @endif

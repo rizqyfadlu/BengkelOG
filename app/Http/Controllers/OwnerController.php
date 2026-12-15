@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use App\Http\Requests\Owner\UpdateAdminPinRequest;
+use App\Http\Requests\Owner\UpdateUserNameRequest;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleReminder;
@@ -12,9 +14,14 @@ use App\Models\ServiceLog;
 use App\Models\FuelLog;
 use App\Models\AuditLog;
 use App\Models\ExecutiveBroadcast;
+use App\Services\AuditLogger;
 
 class OwnerController extends Controller
 {
+    public function __construct(
+        private readonly AuditLogger $auditLogger,
+    ) {
+    }
     private function getRealIp(Request $request): string
     {
         $candidates = [
@@ -90,8 +97,13 @@ class OwnerController extends Controller
             ->orderByRaw("CASE WHEN role='owner' THEN 1 WHEN role='admin' THEN 2 ELSE 3 END")
             ->get();
 
+        $this->authorize('viewAny', AuditLog::class);
+
         $allVehicles = Vehicle::with('user')->latest()->get();
-        $auditLogs = AuditLog::with('user')->latest()->take(25)->get();
+        $auditLogs = AuditLog::with('user')->latest()->take(25)->get()->map(function (AuditLog $log) {
+            $log->anomalies = $this->auditLogger->detectAnomalies($log);
+            return $log;
+        });
         $activeBroadcast = ExecutiveBroadcast::where('is_active', true)->latest()->first();
 
         return view('owner.index', [
@@ -133,12 +145,12 @@ class OwnerController extends Controller
             'owner_pin_once' => true,
         ]);
 
-        AuditLog::create([
-            'user_id' => $user->id,
-            'action' => 'Membuka Gerbang PIN Ruang Owner / CEO',
-            'target' => 'Owner Panel',
-            'ip_address' => $this->getRealIp($request),
-        ]);
+        $this->auditLogger->log(
+            request: $request,
+            action: 'Membuka Gerbang PIN Ruang Owner / CEO',
+            target: 'Owner Panel',
+            userId: $user->id,
+        );
 
         return redirect()->route('owner.index')->with('success', 'PIN terverifikasi. Selamat datang di Ruang Owner!');
     }
@@ -162,12 +174,14 @@ class OwnerController extends Controller
         $user->update(['owner_pin' => Hash::make($data['new_pin'])]);
         session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
-        AuditLog::create([
-            'user_id' => $user->id,
-            'action' => 'Memperbarui PIN Keamanan Owner',
-            'target' => 'Keamanan Owner',
-            'ip_address' => $this->getRealIp($request),
-        ]);
+        $this->auditLogger->log(
+            request: $request,
+            action: 'Memperbarui PIN Keamanan Owner',
+            target: 'Keamanan Owner',
+            auditableType: User::class,
+            auditableId: $user->id,
+            userId: $user->id,
+        );
 
         return redirect()->route('owner.index')->with('success', 'PIN Keamanan Owner berhasil diperbarui!');
     }
@@ -192,12 +206,13 @@ class OwnerController extends Controller
 
         session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
-        AuditLog::create([
-            'user_id' => auth()->id(),
-            'action' => 'Mengirim Executive Broadcast Getar: ' . $data['title'],
-            'target' => 'Seluruh Pengguna',
-            'ip_address' => $this->getRealIp($request),
-        ]);
+        $this->auditLogger->log(
+            request: $request,
+            action: 'Mengirim Executive Broadcast Getar: ' . $data['title'],
+            target: 'Seluruh Pengguna',
+            auditableType: ExecutiveBroadcast::class,
+            newValues: ['title' => $data['title'], 'message' => $data['message']],
+        );
 
         return redirect()->route('owner.index')->with('success', 'Executive Broadcast aktif & dikirim ke dashboard semua pengguna!');
     }
@@ -209,12 +224,12 @@ class OwnerController extends Controller
         ExecutiveBroadcast::where('is_active', true)->update(['is_active' => false]);
         session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
-        AuditLog::create([
-            'user_id' => auth()->id(),
-            'action' => 'Menonaktifkan Executive Broadcast aktif',
-            'target' => 'Seluruh Pengguna',
-            'ip_address' => $this->getRealIp($request),
-        ]);
+        $this->auditLogger->log(
+            request: $request,
+            action: 'Menonaktifkan Executive Broadcast aktif',
+            target: 'Seluruh Pengguna',
+            auditableType: ExecutiveBroadcast::class,
+        );
 
         return redirect()->route('owner.index')->with('success', 'Executive Broadcast berhasil dihentikan.');
     }
@@ -222,20 +237,68 @@ class OwnerController extends Controller
     public function updateRole(Request $request, User $user)
     {
         abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);
-        abort_if($user->id === auth()->id(), 403);
+        abort_if($user->id === auth()->id() || $user->role === 'owner', 403);
 
         $data = $request->validate(['role' => 'required|in:user,admin']);
+        $oldRole = $user->role;
         $user->update(['role' => $data['role']]);
         session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
-        AuditLog::create([
-            'user_id' => auth()->id(),
-            'action' => "Mengubah role {$user->name} menjadi " . strtoupper($data['role']),
-            'target' => 'User #' . $user->id,
-            'ip_address' => $this->getRealIp($request),
-        ]);
+        $this->auditLogger->log(
+            request: $request,
+            action: "Mengubah role {$user->name} menjadi " . strtoupper($data['role']),
+            target: 'User #' . $user->id,
+            auditableType: User::class,
+            auditableId: $user->id,
+            oldValues: ['name' => $user->name, 'role' => $oldRole],
+            newValues: ['name' => $user->name, 'role' => $data['role']],
+        );
 
         return redirect()->route('owner.index')->with('success', "Role {$user->name} berhasil diubah menjadi {$data['role']}.");
+    }
+
+    public function updateUserName(UpdateUserNameRequest $request, User $user)
+    {
+        abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);
+
+        $data = $request->validated();
+        $oldName = $user->name;
+        $newName = trim($data['name']);
+
+        $user->update(['name' => $newName]);
+        session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
+
+        $this->auditLogger->log(
+            request: $request,
+            action: "Mengubah nama profil {$oldName} menjadi {$newName}",
+            target: 'User #' . $user->id,
+            auditableType: User::class,
+            auditableId: $user->id,
+            oldValues: ['name' => $oldName],
+            newValues: ['name' => $newName],
+        );
+
+        return redirect()->route('owner.index')->with('success', "Nama profil berhasil diubah menjadi {$newName}.");
+    }
+
+    public function updateAdminPin(UpdateAdminPinRequest $request, User $user)
+    {
+        abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);
+        abort_unless($user->role === 'admin', 403);
+
+        $data = $request->validated();
+        $user->update(['admin_pin' => Hash::make($data['admin_pin'])]);
+        session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
+
+        $this->auditLogger->log(
+            request: $request,
+            action: "Mengubah PIN Admin untuk {$user->name}",
+            target: 'User #' . $user->id,
+            auditableType: User::class,
+            auditableId: $user->id,
+        );
+
+        return redirect()->route('owner.index')->with('success', "PIN Admin untuk {$user->name} berhasil diperbarui.");
     }
 
     public function destroyUser(Request $request, User $user)
@@ -244,15 +307,20 @@ class OwnerController extends Controller
         abort_if($user->id === auth()->id() || $user->role === 'owner', 403);
 
         $name = $user->name;
+        $userId = $user->id;
+        $oldValues = $user->only(['id', 'name', 'email', 'role']);
         $user->delete();
         session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
-        AuditLog::create([
-            'user_id' => auth()->id(),
-            'action' => "Menghapus akun pengguna: {$name}",
-            'target' => 'User Management',
-            'ip_address' => $this->getRealIp($request),
-        ]);
+        $this->auditLogger->log(
+            request: $request,
+            action: "Menghapus akun pengguna: {$name}",
+            target: 'User Management',
+            auditableType: User::class,
+            auditableId: $userId,
+            oldValues: $oldValues,
+            newValues: null,
+        );
 
         return redirect()->route('owner.index')->with('success', "Akun {$name} berhasil dihapus permanen.");
     }
@@ -263,15 +331,20 @@ class OwnerController extends Controller
 
         $ownerName = $vehicle->user->name ?? 'User';
         $label = "{$vehicle->brand_model} ({$vehicle->plate_number})";
+        $vehicleId = $vehicle->id;
+        $oldValues = $vehicle->only(['id', 'vehicle_type', 'brand_model', 'plate_number', 'current_odometer']);
         $vehicle->delete();
         session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
 
-        AuditLog::create([
-            'user_id' => auth()->id(),
-            'action' => "Menghapus kendaraan {$label} milik {$ownerName}",
-            'target' => 'Manajemen Armada',
-            'ip_address' => $this->getRealIp($request),
-        ]);
+        $this->auditLogger->log(
+            request: $request,
+            action: "Menghapus kendaraan {$label} milik {$ownerName}",
+            target: 'Manajemen Armada',
+            auditableType: Vehicle::class,
+            auditableId: $vehicleId,
+            oldValues: $oldValues,
+            newValues: null,
+        );
 
         return redirect()->route('owner.index')->with('success', "Kendaraan {$label} milik {$ownerName} berhasil dihapus.");
     }

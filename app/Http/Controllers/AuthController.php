@@ -6,9 +6,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use App\Models\User;
+use App\Services\AuditLogger;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        private readonly AuditLogger $auditLogger,
+    ) {
+    }
     public function showLogin()
     {
         return view('auth.login');
@@ -99,6 +104,21 @@ class AuthController extends Controller
             'password' => Hash::make($data['password']),
             'role' => $role,
         ]);
+
+        $this->auditLogger->log(
+            request: $request,
+            action: "Pengguna baru mendaftar: {$user->name} ({$user->email})",
+            target: 'Registrasi Pengguna #' . $user->id,
+            auditableType: User::class,
+            auditableId: $user->id,
+            oldValues: null,
+            newValues: [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role,
+            ],
+            userId: $user->id,
+        );
 
         Auth::login($user);
         return redirect()->route('dashboard')->with('success', 'Akun berhasil dibuat! Selamat datang di Bengkel OG.');

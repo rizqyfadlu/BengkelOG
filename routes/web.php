@@ -73,7 +73,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/logbook/print', [DashboardController::class, 'printLogbook'])->name('logbook.print');
 
     // Panel Admin (Khusus Admin)
-    Route::prefix('admin')->name('admin.')->group(function () {
+    Route::middleware('role:admin,owner')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/', [AdminController::class, 'index'])->name('index');
         Route::post('/standards', [AdminController::class, 'storeStandard'])->name('standards.store');
         Route::put('/standards/{standard}', [AdminController::class, 'updateStandard'])->name('standards.update');
@@ -81,7 +81,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Panel Owner / CEO (Khusus Role Owner + Gerbang PIN)
-    Route::prefix('owner')->name('owner.')->group(function () {
+    Route::middleware('role:owner')->prefix('owner')->name('owner.')->group(function () {
         Route::get('/', [OwnerController::class, 'index'])->name('index');
         Route::post('/verify-pin', [OwnerController::class, 'verifyPin'])->name('verify-pin');
         Route::post('/lock-pin', [OwnerController::class, 'lockPin'])->name('lock-pin');
@@ -89,6 +89,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/broadcast', [OwnerController::class, 'sendBroadcast'])->name('broadcast');
         Route::post('/broadcast/stop', [OwnerController::class, 'stopBroadcast'])->name('broadcast.stop');
         Route::post('/users/{user}/role', [OwnerController::class, 'updateRole'])->name('users.role');
+        Route::patch('/users/{user}/name', [OwnerController::class, 'updateUserName'])->name('users.name');
+        Route::post('/users/{user}/admin-pin', [OwnerController::class, 'updateAdminPin'])->name('users.admin-pin');
         Route::delete('/users/{user}', [OwnerController::class, 'destroyUser'])->name('users.destroy');
         Route::delete('/vehicles/{vehicle}', [OwnerController::class, 'destroyVehicle'])->name('vehicles.destroy');
         Route::delete('/audit-logs/{auditLog}', [OwnerController::class, 'destroyAuditLog'])->name('audit-logs.destroy');

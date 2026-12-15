@@ -8,9 +8,14 @@ use App\Models\Vehicle;
 use App\Models\VehicleReminder;
 use App\Models\ServiceStandard;
 use App\Models\AuditLog;
+use App\Services\AuditLogger;
 
 class AdminController extends Controller
 {
+    public function __construct(
+        private readonly AuditLogger $auditLogger,
+    ) {
+    }
     private function getRealIp(Request $request): string
     {
         $candidates = [
@@ -68,12 +73,15 @@ class AdminController extends Controller
 
         $std = ServiceStandard::create($data);
 
-        AuditLog::create([
-            'user_id' => auth()->id(),
-            'action' => 'Menambahkan standar servis baru: ' . $std->service_name_id,
-            'target' => 'Master Standar #' . $std->id,
-            'ip_address' => $this->getRealIp($request),
-        ]);
+        $this->auditLogger->log(
+            request: $request,
+            action: 'Menambahkan standar servis baru: ' . $std->service_name_id,
+            target: 'Master Standar #' . $std->id,
+            auditableType: ServiceStandard::class,
+            auditableId: $std->id,
+            oldValues: null,
+            newValues: $std->only(['service_name_id', 'vehicle_type', 'interval_label_id', 'interval_km', 'interval_months']),
+        );
 
         return back()->with('success', 'Standar perawatan baru berhasil ditambahkan.');
     }
@@ -89,14 +97,18 @@ class AdminController extends Controller
             'notes_id' => 'nullable|string',
         ]);
 
+        $oldValues = $standard->only(['service_name_id', 'interval_label_id', 'interval_km', 'notes_id']);
         $standard->update($data);
 
-        AuditLog::create([
-            'user_id' => auth()->id(),
-            'action' => 'Mengubah interval standar: ' . $standard->service_name_id,
-            'target' => 'Master Standar #' . $standard->id,
-            'ip_address' => $this->getRealIp($request),
-        ]);
+        $this->auditLogger->log(
+            request: $request,
+            action: 'Mengubah interval standar: ' . $standard->service_name_id,
+            target: 'Master Standar #' . $standard->id,
+            auditableType: ServiceStandard::class,
+            auditableId: $standard->id,
+            oldValues: $oldValues,
+            newValues: $standard->only(['service_name_id', 'interval_label_id', 'interval_km', 'notes_id']),
+        );
 
         return back()->with('success', 'Standar perawatan diperbarui.');
     }
@@ -106,14 +118,19 @@ class AdminController extends Controller
         abort_unless(in_array(auth()->user()->role, ['admin', 'owner']), 403);
 
         $name = $standard->service_name_id;
+        $standardId = $standard->id;
+        $oldValues = $standard->only(['id', 'service_name_id', 'vehicle_type', 'interval_label_id', 'interval_km']);
         $standard->delete();
 
-        AuditLog::create([
-            'user_id' => auth()->id(),
-            'action' => 'Menghapus standar servis: ' . $name,
-            'target' => 'Master Standar',
-            'ip_address' => $this->getRealIp($request),
-        ]);
+        $this->auditLogger->log(
+            request: $request,
+            action: 'Menghapus standar servis: ' . $name,
+            target: 'Master Standar',
+            auditableType: ServiceStandard::class,
+            auditableId: $standardId,
+            oldValues: $oldValues,
+            newValues: null,
+        );
 
         return back()->with('success', 'Standar perawatan dihapus.');
     }

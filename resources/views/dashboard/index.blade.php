@@ -256,25 +256,8 @@
         </section>
 
         <!-- Modul Kalkulator & Catatan BBM (Fuel Economy Log) -->
-        <section class="grid overflow-hidden rounded-xl border border-line bg-paper lg:grid-cols-[18rem_minmax(0,1fr)]">
-            <div class="border-b border-line p-4 md:p-5 lg:border-b-0 lg:border-r">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-semibold">{{ $lang === 'id' ? 'Konsumsi BBM' : 'Fuel Economy' }}</h2>
-                    <span class="rounded bg-canvas px-2 py-0.5 font-mono text-[11px] font-medium text-ink-2">KM / LITER</span>
-                </div>
-                <p class="mt-4 text-xs text-muted">{{ $lang === 'id' ? 'Efisiensi Terakhir' : 'Latest Efficiency' }}</p>
-                <p class="tnum mt-1 font-mono text-3xl font-bold tracking-tight text-ink">
-                    {{ $activeVehicle->avg_km_per_liter ? number_format($activeVehicle->avg_km_per_liter, 1, ',', '.') : '--' }}
-                    <span class="text-sm font-medium text-muted">km/L</span>
-                </p>
-                <p class="mt-1 text-[11px] text-muted">
-                    {{ $activeVehicle->avg_km_per_liter ? ($lang === 'id' ? 'Dihitung dari selisih odometer 2 pengisian terakhir.' : 'Calculated from last 2 fill-ups.') : ($lang === 'id' ? 'Catat minimal 2x isi bensin untuk menghitung irit BBM.' : 'Log at least 2 fill-ups to calculate km/L.') }}
-                </p>
-                <div class="mt-4 border-t border-line pt-3">
-                    <p class="text-xs text-muted">{{ $lang === 'id' ? 'Belanja BBM Bulan Ini:' : 'Fuel Spend This Month:' }}</p>
-                    <p class="tnum font-mono text-sm font-semibold text-ink">Rp {{ number_format($monthlyFuelSpend, 0, ',', '.') }}</p>
-                </div>
-            </div>
+        <section class="grid overflow-hidden rounded-xl border border-line bg-paper lg:grid-cols-[20rem_minmax(0,1fr)]">
+            <x-fuel-summary-card :fuel-stats="$fuelStats" :lang="$lang" />
 
             <div class="min-w-0">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 md:px-5">
@@ -285,24 +268,35 @@
                     </button>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[580px] text-sm">
+                    <table class="w-full min-w-[680px] text-sm">
                         <thead>
                             <tr class="border-b border-line bg-sunken text-left text-xs font-medium text-muted">
                                 <th class="px-4 py-2.5 md:px-5">Tanggal</th>
                                 <th class="px-3 py-2.5">Jenis BBM</th>
                                 <th class="px-3 py-2.5 text-right">Liter</th>
                                 <th class="px-3 py-2.5 text-right">Odometer</th>
+                                <th class="px-3 py-2.5 text-right">Efisiensi</th>
+                                <th class="px-3 py-2.5 text-right">Biaya/km</th>
                                 <th class="px-3 py-2.5 text-right">Total Bayar</th>
                                 <th class="px-4 py-2.5 text-right md:px-5">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-line">
-                            @forelse($activeVehicle->fuelLogs->sortByDesc('fill_date') as $fuel)
+                            @forelse($activeVehicle->fuelLogs->sortByDesc('odometer') as $fuel)
+                            @php
+                                $metric = $fuelStats['perLogMetrics'][$fuel->id] ?? null;
+                            @endphp
                             <tr>
                                 <td class="whitespace-nowrap px-4 py-3 text-muted md:px-5">{{ \Carbon\Carbon::parse($fuel->fill_date)->format('d M Y') }}</td>
                                 <td class="px-3 py-3 font-medium">{{ $fuel->fuel_type }}</td>
                                 <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono">{{ number_format($fuel->liters, 2, ',', '.') }} L</td>
                                 <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono text-ink-2">{{ number_format($fuel->odometer, 0, ',', '.') }} km</td>
+                                <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono text-ink-2">
+                                    {{ ($metric && $metric['km_per_liter'] !== null) ? number_format($metric['km_per_liter'], 1, ',', '.') . ' km/L' : '--' }}
+                                </td>
+                                <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono text-ink-2">
+                                    {{ ($metric && $metric['cost_per_km'] !== null) ? 'Rp ' . number_format($metric['cost_per_km'], 0, ',', '.') : '--' }}
+                                </td>
                                 <td class="tnum whitespace-nowrap px-3 py-3 text-right font-mono font-medium">Rp {{ number_format($fuel->total_price, 0, ',', '.') }}</td>
                                 <td class="whitespace-nowrap px-4 py-3 text-right md:px-5">
                                     <form method="POST" action="{{ route('fuel.destroy', $fuel) }}" onsubmit="return confirm('Hapus catatan pengisian BBM ini?');" class="inline">
@@ -315,7 +309,7 @@
                                 </td>
                             </tr>
                             @empty
-                            <tr><td colspan="6" class="px-5 py-6 text-center text-xs text-muted">Belum ada catatan pengisian BBM. Klik "+ Catat Isi BBM" untuk mulai memantau konsumsi bensin.</td></tr>
+                            <tr><td colspan="8" class="px-5 py-6 text-center text-xs text-muted">Belum ada catatan pengisian BBM. Klik "+ Catat Isi BBM" untuk mulai memantau konsumsi bensin.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
