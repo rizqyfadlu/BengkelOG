@@ -143,16 +143,16 @@ class AuthController extends Controller
                 },
             ],
             'phone' => [
-                'nullable',
+                'required',
                 'string',
                 'max:25',
                 function ($attribute, $value, $fail) use (&$normalizedPhone) {
                     $check = self::normalizeAndValidateIndoPhone($value);
-                    if (!$check['valid']) {
-                        return $fail($check['error']);
+                    if (!$check['valid'] || !$check['normalized']) {
+                        return $fail($check['error'] ?? 'Nomor HP/WA wajib diisi dengan format yang valid.');
                     }
                     $normalizedPhone = $check['normalized'];
-                    if ($normalizedPhone && User::where('phone', $normalizedPhone)->exists()) {
+                    if (User::where('phone', $normalizedPhone)->exists()) {
                         return $fail('Nomor HP/WA ini sudah terdaftar pada akun lain.');
                     }
                 },
@@ -167,6 +167,7 @@ class AuthController extends Controller
                 'confirmed',
             ],
         ], [
+            'phone.required' => 'Nomor HP / WhatsApp wajib diisi.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
             'password.regex' => 'Kata sandi wajib diawali huruf kapital, mengandung huruf kecil, dan minimal 1 angka (contoh: Motor2026).',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
