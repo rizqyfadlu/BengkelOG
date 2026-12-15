@@ -37,6 +37,88 @@ class DashboardController extends Controller
         return $request->ip() ?? '0.0.0.0';
     }
 
+    private function buildFuelStats(?Vehicle $vehicle, float|int $monthlyFuelSpend): array
+    {
+        $stats = [
+            'avgKmPerLiter' => null,
+            'avgCostPerKm' => null,
+            'monthlyFuelSpend' => $monthlyFuelSpend,
+            'trend' => [
+                'status' => 'insufficient',
+                'delta' => null,
+                'percentage' => null,
+            ],
+            'perLogMetrics' => [],
+        ];
+
+        if (!$vehicle || $vehicle->fuelLogs->isEmpty()) {
+            return $stats;
+        }
+
+        $orderedLogs = $vehicle->fuelLogs->sortBy('odometer')->values();
+
+        $totalDistance = 0;
+        $efficiencyLiters = 0.0;
+        $efficiencyCost = 0;
+        $validRates = [];
+
+        foreach ($orderedLogs as $idx => $log) {
+            $kmPerLiter = null;
+            $costPerKm = null;
+
+            if ($idx > 0) {
+                $prevLog = $orderedLogs[$idx - 1];
+                $distance = $log->odometer - $prevLog->odometer;
+
+                if ($distance > 0 && (float) $log->liters > 0) {
+                    $kmPerLiter = round($distance / (float) $log->liters, 2);
+                    $costPerKm = round($log->total_price / $distance);
+
+                    $totalDistance += $distance;
+                    $efficiencyLiters += (float) $log->liters;
+                    $efficiencyCost += (int) $log->total_price;
+                    $validRates[] = $kmPerLiter;
+                }
+            }
+
+            $stats['perLogMetrics'][$log->id] = [
+                'km_per_liter' => $kmPerLiter,
+                'cost_per_km' => $costPerKm,
+            ];
+        }
+
+        if ($totalDistance > 0 && $efficiencyLiters > 0) {
+            $stats['avgKmPerLiter'] = round($totalDistance / $efficiencyLiters, 1);
+            $stats['avgCostPerKm'] = round($efficiencyCost / $totalDistance);
+        }
+
+        // Hitung tren efisiensi (membandingkan pengisian terbaru vs pengisian sebelumnya, butuh minimal 3 log)
+        if (count($validRates) >= 2) {
+            $latestRate = $validRates[count($validRates) - 1];
+            $prevRate   = $validRates[count($validRates) - 2];
+
+            if ($prevRate > 0) {
+                $delta = round($latestRate - $prevRate, 2);
+                $pct   = round(($delta / $prevRate) * 100, 1);
+
+                $status = 'stabil';
+                if ($pct >= 3.0) {
+                    $status = 'irit';
+                } elseif ($pct <= -3.0) {
+                    $status = 'boros';
+                }
+
+                $stats['trend'] = [
+                    'status' => $status,
+                    'delta' => $delta,
+                    'percentage' => $pct,
+                ];
+            }
+        }
+
+        return $stats;
+    }
+
     public function index(Request $request)
     {
         $user = auth()->user();
@@ -53,11 +135,12 @@ class DashboardController extends Controller
             ->whereYear('fill_date', now()->year)
             ->sum('total_price');
 
+        $fuelStats = $this->buildFuelStats($activeVehicle, $monthlyFuelSpend);
         $broadcast = ExecutiveBroadcast::where('is_active', true)->latest()->first();
         $overdueCount = $activeVehicle ? $activeVehicle->reminders->where('status', 'jatuh_tempo')->count() : 0;
 
         return view('dashboard.index', compact(
-            'user', 'vehicles', 'activeVehicle', 'monthlySpend', 'monthlyFuelSpend', 'broadcast', 'overdueCount'
+            'user', 'vehicles', 'activeVehicle', 'monthlySpend', 'monthlyFuelSpend', 'fuelStats', 'broadcast', 'overdueCount'
         ));
     }
 
@@ -230,7 +313,7 @@ class DashboardController extends Controller
                     }
                     $normalizedPhone = $check['normalized'];
                     if ($normalizedPhone && User::where('phone', $normalizedPhone)->where('id', '!=', $user->id)->exists()) {
-                        return $fail('Nomor HP/WA ini sudah digunakan akun lain.');
+                        return $fail('Nomor HP / WhatsApp ini sudah digunakan akun lain.');
                     }
                 },
             ],
@@ -242,7 +325,7 @@ class DashboardController extends Controller
                 function ($attribute, $value, $fail) use (&$normalizedWorkshopPhone) {
                     $check = AuthController::normalizeAndValidateIndoPhone($value);
                     if (!$check['valid']) {
-                        return $fail('Nomor WA Bengkel tidak valid. Gunakan format seluler Indonesia (08xx / 628xx).');
+                        return $fail('Nomor WA Bengkel tidak valid. Periksa kembali nomor yang dimasukkan.');
                     }
                     $normalizedWorkshopPhone = $check['normalized'];
                 },
