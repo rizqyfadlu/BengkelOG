@@ -50,7 +50,7 @@
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                    <label class="block text-xs font-semibold text-[#18181B]">Email Aktif</label>
+                    <label class="block text-xs font-semibold text-[#18181B]">Email</label>
                     <input type="email" id="regEmail" name="email" value="{{ old('email') }}" required placeholder="nama@gmail.com"
                         class="mt-1.5 w-full rounded-xl border border-[#D4D4D8] px-3.5 py-2.5 text-sm placeholder-[#A1A1AA] outline-none focus:border-[#D97706]">
                 </div>
