@@ -39,7 +39,7 @@
                 <input type="tel" name="phone" value="{{ old('phone', $user->phone) }}" inputmode="tel" placeholder="0812xxxx / 62812xxxx"
                     onblur="normalizeProfilePhone(this)"
                     class="mt-1.5 w-full rounded-lg border border-line-strong px-3.5 py-2 font-mono text-sm outline-none focus:border-amber">
-                <p class="mt-1 text-[11px] text-muted">Otomatis diformat menjadi awalan <span class="font-mono font-semibold text-ink">628...</span> (tanpa +).</p>
+                <p class="mt-1 text-[11px] text-muted">Masukkan nomor WhatsApp tanpa <span class="font-mono font-semibold text-ink">kode</span> negara (+).</p>
             </div>
 
             @if($user->role === 'owner')
