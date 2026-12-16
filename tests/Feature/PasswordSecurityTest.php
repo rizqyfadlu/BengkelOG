@@ -1,0 +1,172 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AuditLog;
+use App\Models\User;
+use App\Services\PasswordResetTokenService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class PasswordSecurityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_register_accepts_uppercase_anywhere_and_rejects_missing_complexity(): void
+    {
+        $weakResponse = $this->post('/register', [
+            'name' => 'Budi Santoso',
+            'email' => 'budisantoso@gmail.com',
+            'phone' => '081234500001',
+            'password' => 'lowercase123',
+            'password_confirmation' => 'lowercase123',
+        ]);
+
+        $weakResponse->assertSessionHasErrors('password');
+        $this->assertStringNotContainsString(
+            'kapital di awal',
+            session('errors')->first('password')
+        );
+
+        $validResponse = $this->post('/register', [
+            'name' => 'Budi Santoso',
+            'email' => 'budisantoso@gmail.com',
+            'phone' => '081234500001',
+            'password' => 'motor2026A',
+            'password_confirmation' => 'motor2026A',
+        ]);
+
+        $validResponse->assertRedirect(route('dashboard'));
+        $this->assertDatabaseHas('users', ['email' => 'budisantoso@gmail.com']);
+    }
+
+    public function test_forgot_password_token_endpoint_validates_email_and_binds_password_hash(): void
+    {
+        $this->postJson(route('password.token'), [
+            'email' => 'tidakada@gmail.com',
+        ])->assertStatus(422);
+
+        $user = User::create([
+            'name' => 'Rizqy Pratama',
+            'email' => 'rizqypratama@gmail.com',
+            'phone' => '6281234500002',
+            'password' => Hash::make('AwalPass1'),
+            'role' => 'user',
+        ]);
+
+        $response = $this->postJson(route('password.token'), [
+            'email' => '  RizqyPratama@gmail.com ',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonStructure(['token', 'name'])
+            ->assertJson(['name' => 'Rizqy Pratama']);
+
+        $expected = hash_hmac(
+            'sha256',
+            strtolower(trim($user->email)) . '|' . $user->password,
+            (string) config('app.key')
+        );
+
+        $this->assertSame($expected, $response->json('token'));
+    }
+
+    public function test_reset_password_link_becomes_invalid_immediately_after_password_reset(): void
+    {
+        $user = User::create([
+            'name' => 'Andi Wijaya',
+            'email' => 'andiwijaya@gmail.com',
+            'phone' => '6281234500003',
+            'password' => Hash::make('AwalPass1'),
+            'role' => 'user',
+        ]);
+
+        $token = app(PasswordResetTokenService::class)->generate($user);
+
+        $this->get(route('password.reset.form', [
+            'email' => $user->email,
+            'token' => $token,
+        ]))
+            ->assertOk()
+            ->assertSee('Buat Kata Sandi Baru');
+
+        $this->post(route('password.update'), [
+            'email' => $user->email,
+            'token' => $token,
+            'password' => 'sandiBaru9',
+            'password_confirmation' => 'sandiBaru9',
+        ])->assertRedirect(route('login'));
+
+        $user->refresh();
+        $this->assertTrue(Hash::check('sandiBaru9', $user->password));
+
+        $this->get(route('password.reset.form', [
+            'email' => $user->email,
+            'token' => $token,
+        ]))
+            ->assertOk()
+            ->assertSee('Tautan Reset Tidak Valid atau Kedaluwarsa');
+
+        $this->post(route('password.update'), [
+            'email' => $user->email,
+            'token' => $token,
+            'password' => 'sandiLain9',
+            'password_confirmation' => 'sandiLain9',
+        ])->assertStatus(403);
+    }
+
+    public function test_profile_password_update_requires_current_password_logs_audit_and_invalidates_reset_token(): void
+    {
+        $user = User::create([
+            'name' => 'Siti Aminah',
+            'email' => 'sitiaminah@gmail.com',
+            'phone' => '6281234500004',
+            'password' => Hash::make('PassLama1'),
+            'role' => 'user',
+        ]);
+
+        $oldToken = app(PasswordResetTokenService::class)->generate($user);
+
+        $this->actingAs($user)
+            ->post(route('profile.password.update'), [
+                'current_password' => 'SalahPass1',
+                'password' => 'PassBaru2',
+                'password_confirmation' => 'PassBaru2',
+            ])
+            ->assertSessionHasErrors('current_password');
+
+        $this->actingAs($user)
+            ->post(route('profile.password.update'), [
+                'current_password' => 'PassLama1',
+                'password' => 'PassLama1',
+                'password_confirmation' => 'PassLama1',
+            ])
+            ->assertSessionHasErrors('password');
+
+        $this->actingAs($user)
+            ->post(route('profile.password.update'), [
+                'current_password' => 'PassLama1',
+                'password' => 'baruSandi9',
+                'password_confirmation' => 'baruSandi9',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $user->refresh();
+        $this->assertTrue(Hash::check('baruSandi9', $user->password));
+
+        $audit = AuditLog::latest('id')->first();
+        $this->assertNotNull($audit);
+        $this->assertSame($user->id, $audit->user_id);
+        $this->assertNull($audit->old_values);
+        $this->assertNull($audit->new_values);
+
+        $this->get(route('password.reset.form', [
+            'email' => $user->email,
+            'token' => $oldToken,
+        ]))
+            ->assertOk()
+            ->assertSee('Tautan Reset Tidak Valid atau Kedaluwarsa');
+    }
+}

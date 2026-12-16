@@ -17,8 +17,7 @@
 </head>
 <body class="flex min-h-screen items-center justify-center bg-[#F5F5F4] p-4 font-['Inter'] text-[#18181B] antialiased">
     @php
-        $expectedToken = hash_hmac('sha256', strtolower(trim((string) $email)), (string) config('app.key'));
-        $isValidLink = !empty($email) && !empty($token) && hash_equals($expectedToken, (string) $token);
+        $isValidLink = $isValidLink ?? false;
     @endphp
 
     <div class="relative w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 md:p-8 shadow-sm">
@@ -35,11 +34,16 @@
             <div class="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-center">
                 <p class="text-sm font-bold text-red-700">Tautan Reset Tidak Valid atau Kedaluwarsa</p>
                 <p class="mt-1 text-xs leading-relaxed text-red-600">
-                    Tautan pengaturan ulang kata sandi tidak cocok atau sudah tidak berlaku. Silakan minta tautan baru melalui halaman Lupa Kata Sandi atau Profil Anda.
+                    Tautan pengaturan ulang kata sandi tidak cocok atau sudah tidak berlaku. Silakan minta tautan baru melalui halaman Lupa Kata Sandi.
                 </p>
-                <a href="{{ route('login') }}" class="mt-4 inline-block rounded-lg bg-[#18181B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3F3F46]">
-                    Kembali ke Halaman Masuk
-                </a>
+                <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <a href="{{ route('password.request') }}" class="inline-block rounded-lg bg-[#D97706] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B45309]">
+                        Minta Tautan Baru
+                    </a>
+                    <a href="{{ route('login') }}" class="inline-block rounded-lg bg-[#18181B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3F3F46]">
+                        Kembali ke Halaman Masuk
+                    </a>
+                </div>
             </div>
         @else
             <h1 class="mt-5 text-2xl font-bold tracking-tight">Buat Kata Sandi Baru</h1>
@@ -51,7 +55,7 @@
                 <div class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-600">{{ $errors->first() }}</div>
             @endif
 
-            <form method="POST" action="{{ route('password.update') }}" class="mt-5 space-y-4">
+            <form method="POST" action="{{ route('password.update') }}" onsubmit="if (!validateResetPass(true)) event.preventDefault();" class="mt-5 space-y-4">
                 @csrf
                 <input type="hidden" name="email" value="{{ $email }}">
                 <input type="hidden" name="token" value="{{ $token }}">
@@ -99,7 +103,7 @@
                         <circle cx="10" cy="10" r="8"/>
                         <path stroke-linecap="round" d="M10 6.2v4.3m0 3h.01"/>
                     </svg>
-                    <span id="passHintText">Masukkan kombinasi minimal delapan huruf besar kecil dan angka dengan huruf kapital di awal (misalnya Motor2026).</span>
+                    <span id="passHintText">Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.</span>
                 </div>
 
                 <button type="submit"
@@ -118,45 +122,46 @@
             btn.classList.toggle('peeking', isHidden);
         }
 
-        function validateResetPass() {
+        function validateResetPass(forceShow = false) {
             const passInput = document.getElementById('newPass');
             const confInput = document.getElementById('newPassConf');
             const hintRow   = document.getElementById('passHintRow');
             const hintText  = document.getElementById('passHintText');
 
-            if (!passInput) return;
+            if (!passInput) return false;
             const pass = passInput.value;
             const conf = confInput.value;
 
-            if (!pass) {
+            if (!pass && !forceShow) {
                 hintRow.classList.add('hidden');
                 hintRow.classList.remove('flex');
                 passInput.classList.remove('border-[#DC2626]');
-                return;
+                return false;
             }
 
-            const validFormat = /^[A-Z]/.test(pass) && /[a-z]/.test(pass) && /\d/.test(pass) && pass.length >= 8;
+            const validFormat = /[A-Z]/.test(pass) && /[a-z]/.test(pass) && /[0-9]/.test(pass) && pass.length >= 8;
             if (!validFormat) {
-                hintText.innerText = 'Masukkan kombinasi minimal delapan huruf besar kecil dan angka dengan huruf kapital di awal (misalnya Motor2026).';
+                hintText.innerText = 'Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.';
                 hintRow.classList.remove('hidden');
                 hintRow.classList.add('flex');
                 passInput.classList.add('border-[#DC2626]');
-                return;
+                return false;
             }
 
             passInput.classList.remove('border-[#DC2626]');
 
-            if (conf && pass !== conf) {
+            if ((conf || forceShow) && pass !== conf) {
                 hintText.innerText = 'Ulangi kata sandi belum cocok dengan kata sandi di atas.';
                 hintRow.classList.remove('hidden');
                 hintRow.classList.add('flex');
                 confInput.classList.add('border-[#DC2626]');
-                return;
+                return false;
             }
 
             confInput.classList.remove('border-[#DC2626]');
             hintRow.classList.add('hidden');
             hintRow.classList.remove('flex');
+            return true;
         }
     </script>
 </body>

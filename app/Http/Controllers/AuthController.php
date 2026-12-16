@@ -2,16 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Auth\ForgotPasswordTokenRequest;
+use App\Http\Requests\Auth\RegisterRequest;
+use App\Http\Requests\Auth\ResetPasswordRequest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\PasswordResetTokenService;
 
 class AuthController extends Controller
 {
     public function __construct(
         private readonly AuditLogger $auditLogger,
+        private readonly PasswordResetTokenService $passwordResetTokenService,
     ) {
     }
 
@@ -92,70 +98,10 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    public function register(Request $request)
+    public function register(RegisterRequest $request)
     {
-        $normalizedPhone = null;
-
-        $data = $request->validate([
-            'name' => ['required', 'string', 'min:3', 'max:100'],
-            'email' => [
-                'required',
-                'email:rfc',
-                'max:60',
-                'unique:users,email',
-                function ($attribute, $value, $fail) {
-                    $parts = explode('@', strtolower(trim($value)));
-                    if (count($parts) !== 2) {
-                        return $fail('Alamat email tidak valid.');
-                    }
-                    [$local, $domain] = $parts;
-
-                    if (strlen($local) < 4 || strlen($local) > 30) {
-                        return $fail('Alamat email tidak valid.');
-                    }
-
-                    $allowedDomains = ['gmail.com', 'yahoo.com', 'yahoo.co.id', 'outlook.com', 'hotmail.com', 'icloud.com', 'live.com'];
-                    $isOfficialTld = preg_match('/\.(ac\.id|sch\.id|go\.id|or\.id|co\.id)$/', $domain);
-                    if (!in_array($domain, $allowedDomains) && !$isOfficialTld) {
-                        return $fail('Gunakan penyedia email pribadi atau institusi yang resmi.');
-                    }
-
-                    $lettersOnly = preg_replace('/[^a-z]/', '', $local);
-                    if (strlen($lettersOnly) < 3 || preg_match('/(.)\1{3,}/', $local) || preg_match('/(asdf|qwer|zxcv|hjkl|yuio|123456|abcdef|testing|spam|fake|dummy|asal)/i', $local) || preg_match('/[bcdfghjklmnpqrstvwxyz]{5,}/i', $lettersOnly)) {
-                        return $fail('Alamat email tidak valid atau tidak dapat digunakan.');
-                    }
-                },
-            ],
-            'phone' => [
-                'required',
-                'string',
-                'max:25',
-                function ($attribute, $value, $fail) use (&$normalizedPhone) {
-                    $check = self::normalizeAndValidateIndoPhone($value);
-                    if (!$check['valid'] || !$check['normalized']) {
-                        return $fail($check['error'] ?? 'Nomor HP / WhatsApp tidak valid.');
-                    }
-                    $normalizedPhone = $check['normalized'];
-                    if (User::where('phone', $normalizedPhone)->exists()) {
-                        return $fail('Nomor HP / WhatsApp ini sudah terdaftar.');
-                    }
-                },
-            ],
-            'password' => [
-                'required',
-                'string',
-                'min:8',
-                'regex:/^[A-Z]/',
-                'regex:/[a-z]/',
-                'regex:/[0-9]/',
-                'confirmed',
-            ],
-        ], [
-            'phone.required' => 'Nomor HP / WhatsApp wajib diisi.',
-            'password.min' => 'Kata sandi minimal 8 karakter.',
-            'password.regex' => 'Kata sandi wajib diawali huruf kapital, mengandung huruf kecil, dan minimal 1 angka.',
-            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
-        ]);
+        $data = $request->validated();
+        $normalizedPhone = $request->normalizedPhone();
 
         $email = strtolower(trim($data['email']));
         $role = 'user';
@@ -198,37 +144,55 @@ class AuthController extends Controller
         return view('auth.forgot');
     }
 
-    public function showResetForm(Request $request)
+    public function issueResetToken(ForgotPasswordTokenRequest $request): JsonResponse
     {
-        return view('auth.reset', [
-            'email' => (string) $request->query('email', ''),
-            'token' => (string) $request->query('token', ''),
+        $user = User::where('email', $request->validated('email'))->first();
+        if (!$user) {
+            return response()->json([
+                'message' => 'Email tersebut tidak terdaftar pada sistem Bengkel OG.',
+            ], 422);
+        }
+
+        return response()->json([
+            'token' => $this->passwordResetTokenService->generate($user),
+            'name' => $user->name,
         ]);
     }
 
-    public function resetPassword(Request $request)
+    public function showResetForm(Request $request)
     {
-        $request->validate([
-            'email' => 'required|email|exists:users,email',
-            'token' => 'required|string',
-            'password' => [
-                'required',
-                'min:8',
-                'regex:/^[A-Z]/',
-                'regex:/[a-z]/',
-                'regex:/[0-9]/',
-                'confirmed',
-            ],
-        ], [
-            'password.min' => 'Kata sandi minimal 8 karakter.',
-            'password.regex' => 'Kata sandi wajib diawali huruf kapital, mengandung huruf kecil, dan minimal 1 angka.',
+        $email = strtolower(trim((string) $request->query('email', '')));
+        $token = (string) $request->query('token', '');
+        $isValidLink = $this->passwordResetTokenService->verifyByEmail($email, $token);
+
+        return view('auth.reset', [
+            'email' => $email,
+            'token' => $token,
+            'isValidLink' => $isValidLink,
         ]);
+    }
 
-        $expectedToken = hash_hmac('sha256', strtolower(trim($request->email)), (string) config('app.key'));
-        abort_unless(hash_equals($expectedToken, (string) $request->token), 403, 'Tautan reset tidak valid.');
+    public function resetPassword(ResetPasswordRequest $request)
+    {
+        $data = $request->validated();
+        $user = User::where('email', $data['email'])->firstOrFail();
 
-        $user = User::where('email', $request->email)->firstOrFail();
-        $user->update(['password' => Hash::make($request->password)]);
+        abort_unless(
+            $this->passwordResetTokenService->verify($user, (string) $data['token']),
+            403,
+            'Tautan reset tidak valid atau sudah kedaluwarsa.'
+        );
+
+        $user->update(['password' => Hash::make($data['password'])]);
+
+        $this->auditLogger->log(
+            request: $request,
+            action: "Reset kata sandi melalui tautan pemulihan: {$user->name} ({$user->email})",
+            target: 'User #' . $user->id,
+            auditableType: User::class,
+            auditableId: $user->id,
+            userId: $user->id,
+        );
 
         return redirect()->route('login')->with('success', 'Kata sandi berhasil diperbarui! Silakan login.');
     }

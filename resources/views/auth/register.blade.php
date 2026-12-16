@@ -109,7 +109,7 @@
                         <circle cx="10" cy="10" r="8"/>
                         <path stroke-linecap="round" d="M10 6.2v4.3m0 3h.01"/>
                     </svg>
-                    <span id="passHintText">Masukkan kombinasi minimal delapan huruf besar kecil dan angka dengan huruf kapital di awal (misalnya Motor2026).</span>
+                    <span id="passHintText">Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.</span>
                 </div>
             </div>
 
@@ -246,10 +246,10 @@
                 return false;
             }
 
-            const validFormat = /^[A-Z]/.test(pass) && /[a-z]/.test(pass) && /\d/.test(pass) && pass.length >= 8;
+            const validFormat = /[A-Z]/.test(pass) && /[a-z]/.test(pass) && /[0-9]/.test(pass) && pass.length >= 8;
 
             if (!validFormat) {
-                hintText.innerText = 'Masukkan kombinasi minimal delapan huruf besar kecil dan angka dengan huruf kapital di awal (misalnya Motor2026).';
+                hintText.innerText = 'Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.';
                 hintRow.classList.remove('hidden');
                 hintRow.classList.add('flex');
                 passInput.classList.add('border-[#DC2626]');

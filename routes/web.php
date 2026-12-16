@@ -38,6 +38,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register']);
     Route::get('/forgot-password', [AuthController::class, 'showForgot'])->name('password.request');
+    Route::post('/forgot-password/token', [AuthController::class, 'issueResetToken'])->name('password.token');
 });
 
 // Halaman Reset Password via Link EmailJS
@@ -70,6 +71,7 @@ Route::middleware('auth')->group(function () {
     // Profil & Buku Servis Cetak
     Route::get('/profile', [DashboardController::class, 'profile'])->name('profile');
     Route::post('/profile', [DashboardController::class, 'updateProfile'])->name('profile.update');
+    Route::post('/profile/password', [DashboardController::class, 'updatePassword'])->name('profile.password.update');
     Route::get('/logbook/print', [DashboardController::class, 'printLogbook'])->name('logbook.print');
 
     // Panel Admin (Khusus Admin)

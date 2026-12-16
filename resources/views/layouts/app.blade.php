@@ -72,6 +72,10 @@
             .no-print { display: none !important; }
             body { background: #FFFFFF !important; }
         }
+        .og-eye-btn .pupil { transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), fill 0.25s ease; transform-origin: 12px 12px; }
+        .og-eye-btn.peeking .pupil { transform: scale(1.35) rotate(135deg); fill: #D97706; }
+        .og-eye-btn .lid { transition: opacity 0.2s ease, transform 0.25s ease; transform-origin: 12px 12px; }
+        .og-eye-btn.peeking .lid { opacity: 0; transform: scaleY(0.2); }
     </style>
 </head>
 <body class="min-h-screen bg-canvas text-ink antialiased">

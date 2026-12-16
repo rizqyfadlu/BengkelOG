@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Profile\UpdatePasswordRequest;
+use App\Services\AuditLogger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use App\Models\Vehicle;
 use App\Models\ServiceStandard;
 use App\Models\VehicleReminder;
@@ -14,6 +17,10 @@ use App\Models\User;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        private readonly AuditLogger $auditLogger,
+    ) {
+    }
     private function getRealIp(Request $request): string
     {
         $candidates = [
@@ -338,6 +345,25 @@ class DashboardController extends Controller
         $user->update($data);
 
         return back()->with('success', 'Profil & pengaturan notifikasi disimpan.');
+    }
+
+    public function updatePassword(UpdatePasswordRequest $request)
+    {
+        $user = $request->user();
+        $user->update([
+            'password' => Hash::make($request->validated('password')),
+        ]);
+
+        $this->auditLogger->log(
+            request: $request,
+            action: "Memperbarui kata sandi akun melalui Profil: {$user->name}",
+            target: 'User #' . $user->id,
+            auditableType: User::class,
+            auditableId: $user->id,
+            userId: $user->id,
+        );
+
+        return back()->with('success', 'Kata sandi akun berhasil diperbarui.');
     }
 
     public function printLogbook()

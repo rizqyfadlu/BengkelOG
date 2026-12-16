@@ -81,6 +81,8 @@
         const EMAILJS_PUBLIC_KEY  = 'Jnk5SxTnSODIVKp2k';
         const EMAILJS_SERVICE_ID  = 'service_4ccs6oo';
         const EMAILJS_TEMPLATE_ID = 'template_3kcxdm5';
+        const TOKEN_ENDPOINT      = @json(route('password.token'));
+        const CSRF_TOKEN          = @json(csrf_token());
 
         emailjs.init(EMAILJS_PUBLIC_KEY);
         let timer = null;
@@ -91,13 +93,6 @@
             return local.length > 2
                 ? local[0] + '*'.repeat(Math.max(4, local.length - 2)) + local[local.length - 1] + '@' + domain
                 : email;
-        }
-
-        async function makeToken(email) {
-            const enc = new TextEncoder();
-            const key = await crypto.subtle.importKey('raw', enc.encode(@json(config('app.key'))), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-            const sig = await crypto.subtle.sign('HMAC', key, enc.encode(email.toLowerCase()));
-            return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
         }
 
         function backToStep1() {
@@ -133,28 +128,52 @@
             if (!email) return;
 
             const btn = document.getElementById('btnSendLink');
+            const resendBtn = document.getElementById('btnForgotResend');
             const err = document.getElementById('forgotErr');
             err.classList.add('hidden');
             btn.disabled = true;
+            if (resendBtn) resendBtn.disabled = true;
 
-            const token = await makeToken(email);
-            const resetUrl = `${window.location.origin}/reset-password?email=${encodeURIComponent(email)}&token=${token}`;
+            try {
+                const response = await fetch(TOKEN_ENDPOINT, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': CSRF_TOKEN,
+                    },
+                    body: JSON.stringify({ email }),
+                });
 
-            emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
-                to_email: email,
-                to_name: email,
-                reset_link: resetUrl,
-            }).then(() => {
-                btn.disabled = false;
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.token) {
+                    const errorMessage = data?.errors?.email?.[0] || data?.message || 'Email tidak terdaftar atau tidak dapat diproses.';
+                    err.innerText = errorMessage;
+                    err.classList.remove('hidden');
+                    backToStep1();
+                    return;
+                }
+
+                const resetUrl = `${window.location.origin}/reset-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(data.token)}`;
+
+                await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+                    to_email: email,
+                    to_name: data.name || email,
+                    reset_link: resetUrl,
+                });
+
                 document.getElementById('maskedEmailDisplay').innerText = maskEmail(email);
                 document.getElementById('forgotStep1').classList.add('hidden');
                 document.getElementById('forgotStep2').classList.remove('hidden');
                 startTimer();
-            }).catch(() => {
-                btn.disabled = false;
-                err.innerText = 'Gagal mengirim EmailJS. Pastikan konfigurasi EmailJS Anda benar.';
+            } catch (e) {
+                err.innerText = 'Gagal mengirim tautan reset kata sandi. Pastikan koneksi dan konfigurasi EmailJS Anda benar.';
                 err.classList.remove('hidden');
-            });
+                backToStep1();
+            } finally {
+                btn.disabled = false;
+                if (resendBtn) resendBtn.disabled = false;
+            }
         }
     </script>
 
