@@ -171,7 +171,7 @@
                 const waitText = formatLoginWait(attempts[0]);
                 if (serverErr) serverErr.classList.add('hidden');
                 if (lockBox) {
-                    lockBox.innerText = `Terlalu banyak percobaan masuk yang gagal (maksimal 5 kali). Silakan tunggu ${waitText} lagi atau gunakan menu Lupa Kata Sandi.`;
+                    lockBox.innerText = `Terlalu banyak percobaan masuk yang gagal. Silakan tunggu ${waitText} lagi atau gunakan menu Lupa Kata Sandi.`;
                     lockBox.classList.remove('hidden');
                 }
                 if (btn) {

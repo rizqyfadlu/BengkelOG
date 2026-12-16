@@ -9,6 +9,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\PasswordResetTokenService;
@@ -124,13 +126,40 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
+        $throttleKey = Str::transliterate(
+            Str::lower(trim((string) $credentials['email'])) . '|' . $request->ip()
+        );
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $mins = intdiv($seconds, 60);
+            $secs = $seconds % 60;
+            $waitText = $mins > 0
+                ? ($secs > 0 ? "{$mins} menit {$secs} detik" : "{$mins} menit")
+                : "{$secs} detik";
+
+            return back()->withErrors([
+                'email' => "Terlalu banyak percobaan masuk yang gagal. Silakan tunggu {$waitText} lagi atau gunakan menu Lupa Kata Sandi.",
+            ])->onlyInput('email');
+        }
+
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
             return redirect()->intended(route('dashboard'));
         }
 
+        RateLimiter::hit($throttleKey, 180); // Kunci 3 menit jika mencapai 5x gagal
+        $remaining = RateLimiter::retriesLeft($throttleKey, 5);
+
+        $errorMessage = $remaining > 0 && $remaining <= 2
+            ? "Email atau kata sandi salah. Sisa {$remaining} percobaan lagi sebelum dikunci sementara selama 3 menit."
+            : ($remaining === 0
+                ? 'Terlalu banyak percobaan masuk yang gagal. Silakan tunggu 3 menit lagi atau gunakan menu Lupa Kata Sandi.'
+                : 'Email atau kata sandi salah.');
+
         return back()->withErrors([
-            'email' => 'Email atau kata sandi salah.',
+            'email' => $errorMessage,
         ])->onlyInput('email');
     }
 
