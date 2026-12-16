@@ -200,9 +200,9 @@ class AuthController extends Controller
 
     public function showResetForm(Request $request)
     {
-        return view('auth.reset-password', [
-            'email' => $request->query('email', ''),
-            'token' => $request->query('token', ''),
+        return view('auth.reset', [
+            'email' => (string) $request->query('email', ''),
+            'token' => (string) $request->query('token', ''),
         ]);
     }
 
