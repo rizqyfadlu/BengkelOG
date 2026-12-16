@@ -90,7 +90,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/broadcast/stop', [OwnerController::class, 'stopBroadcast'])->name('broadcast.stop');
         Route::post('/users/{user}/role', [OwnerController::class, 'updateRole'])->name('users.role');
         Route::patch('/users/{user}/name', [OwnerController::class, 'updateUserName'])->name('users.name');
-        Route::post('/users/{user}/admin-pin', [OwnerController::class, 'updateAdminPin'])->name('users.admin-pin');
         Route::delete('/users/{user}', [OwnerController::class, 'destroyUser'])->name('users.destroy');
         Route::delete('/vehicles/{vehicle}', [OwnerController::class, 'destroyVehicle'])->name('vehicles.destroy');
         Route::delete('/audit-logs/bulk-destroy', [OwnerController::class, 'bulkDestroyAuditLogs'])->name('audit-logs.bulk-destroy');

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
-use App\Http\Requests\Owner\UpdateAdminPinRequest;
 use App\Http\Requests\Owner\UpdateUserNameRequest;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -323,26 +322,6 @@ class OwnerController extends Controller
         );
 
         return redirect()->route('owner.index')->with('success', "Nama profil berhasil diubah menjadi {$newName}.");
-    }
-
-    public function updateAdminPin(UpdateAdminPinRequest $request, User $user)
-    {
-        abort_unless(auth()->user()->role === 'owner' && $this->isPinAuthorized(), 403);
-        abort_unless($user->role === 'admin', 403);
-
-        $data = $request->validated();
-        $user->update(['admin_pin' => Hash::make($data['admin_pin'])]);
-        session(['owner_pin_once' => true, 'owner_pin_unlocked_at' => now()->timestamp]);
-
-        $this->auditLogger->log(
-            request: $request,
-            action: "Mengubah PIN Admin untuk {$user->name}",
-            target: 'User #' . $user->id,
-            auditableType: User::class,
-            auditableId: $user->id,
-        );
-
-        return redirect()->route('owner.index')->with('success', "PIN Admin untuk {$user->name} berhasil diperbarui.");
     }
 
     public function destroyUser(Request $request, User $user)

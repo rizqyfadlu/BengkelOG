@@ -179,7 +179,7 @@
                 </div>
                 <ul class="max-h-96 divide-y divide-line overflow-y-auto">
                     @foreach($users as $usr)
-                    <li id="owner-user-row-{{ $usr->id }}" x-data="{ editingName: false, editingPin: false }" class="px-5 py-3 transition-colors duration-300">
+                    <li id="owner-user-row-{{ $usr->id }}" x-data="{ editingName: false }" class="px-5 py-3 transition-colors duration-300">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="truncate text-sm font-medium">{{ $usr->name }} <span class="font-mono text-[11px] text-muted">({{ $usr->vehicles_count }} unit)</span></p>
@@ -188,20 +188,11 @@
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <button
                                     type="button"
-                                    @click="editingName = !editingName; editingPin = false"
+                                    @click="editingName = !editingName"
                                     class="rounded border border-line-strong bg-canvas px-2 py-1 text-xs font-medium text-ink-2 hover:bg-sunken"
                                 >
                                     Edit Nama
                                 </button>
-                                @if($usr->role === 'admin')
-                                    <button
-                                        type="button"
-                                        @click="editingPin = !editingPin; editingName = false"
-                                        class="rounded border border-amber/40 bg-amber-soft px-2 py-1 text-xs font-medium text-amber-dark hover:bg-amber hover:text-white"
-                                    >
-                                        Ubah PIN
-                                    </button>
-                                @endif
                                 @if($usr->role === 'owner')
                                     <span class="rounded bg-ink px-2.5 py-1 font-mono text-xs font-semibold text-white">OWNER</span>
                                 @else
@@ -245,31 +236,6 @@
                             <button type="submit" class="rounded bg-ink px-3 py-1 text-xs font-medium text-white hover:bg-ink-2">Simpan Nama</button>
                             <button type="button" @click="editingName = false" class="rounded border border-line-strong bg-paper px-2.5 py-1 text-xs text-ink-2">Batal</button>
                         </form>
-
-                        @if($usr->role === 'admin')
-                            <form
-                                x-show="editingPin"
-                                x-cloak
-                                method="POST"
-                                action="{{ route('owner.users.admin-pin', $usr) }}"
-                                class="mt-2.5 flex flex-wrap items-center gap-2 rounded-lg border border-amber/30 bg-amber-wash p-2.5"
-                            >
-                                @csrf
-                                <input
-                                    type="password"
-                                    name="admin_pin"
-                                    inputmode="numeric"
-                                    pattern="[0-9]{4,6}"
-                                    minlength="4"
-                                    maxlength="6"
-                                    required
-                                    placeholder="PIN Admin baru (4-6 digit)"
-                                    class="min-w-[180px] flex-1 rounded border border-line-strong bg-paper px-2.5 py-1 font-mono text-xs text-ink"
-                                >
-                                <button type="submit" class="rounded bg-amber px-3 py-1 text-xs font-medium text-white hover:bg-amber-dark">Simpan PIN</button>
-                                <button type="button" @click="editingPin = false" class="rounded border border-line-strong bg-paper px-2.5 py-1 text-xs text-ink-2">Batal</button>
-                            </form>
-                        @endif
                     </li>
                     @endforeach
                 </ul>
