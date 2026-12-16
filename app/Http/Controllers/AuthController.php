@@ -195,7 +195,7 @@ class AuthController extends Controller
 
     public function showForgot()
     {
-        return view('auth.forgot-password');
+        return view('auth.forgot');
     }
 
     public function showResetForm(Request $request)
@@ -210,6 +210,7 @@ class AuthController extends Controller
     {
         $request->validate([
             'email' => 'required|email|exists:users,email',
+            'token' => 'required|string',
             'password' => [
                 'required',
                 'min:8',
@@ -222,6 +223,9 @@ class AuthController extends Controller
             'password.min' => 'Kata sandi minimal 8 karakter.',
             'password.regex' => 'Kata sandi wajib diawali huruf kapital, mengandung huruf kecil, dan minimal 1 angka.',
         ]);
+
+        $expectedToken = hash_hmac('sha256', strtolower(trim($request->email)), (string) config('app.key'));
+        abort_unless(hash_equals($expectedToken, (string) $request->token), 403, 'Tautan reset tidak valid.');
 
         $user = User::where('email', $request->email)->firstOrFail();
         $user->update(['password' => Hash::make($request->password)]);

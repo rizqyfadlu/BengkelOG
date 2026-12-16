@@ -205,17 +205,13 @@
                 </div>
             </div>
 
-            <!-- Baris Bawah Copyright & Saklar Bahasa Cepat -->
+            <!-- Baris Bawah Copyright & Saklar Bahasa Cepat (Hanya Indonesia & English) -->
             <div class="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[#27272A] pt-6 text-xs text-[#71717A] sm:flex-row">
                 <p>&copy; {{ date('Y') }} <span class="notranslate font-semibold text-[#E4E4E7]">Bengkel OG</span>. Seluruh hak cipta dilindungi.</p>
                 <div class="notranslate flex items-center gap-3 font-['JetBrains_Mono'] text-[11px]">
                     <button type="button" onclick="applyOgLanguage('id')" class="hover:text-white">Bahasa Indonesia</button>
                     <span>•</span>
                     <button type="button" onclick="applyOgLanguage('en')" class="hover:text-white">English</button>
-                    <span>•</span>
-                    <button type="button" onclick="applyOgLanguage('ms')" class="hover:text-white">Melayu</button>
-                    <span>•</span>
-                    <button type="button" onclick="applyOgLanguage('ar')" class="hover:text-white">العربية</button>
                 </div>
             </div>
         </div>
@@ -260,16 +256,17 @@
             }
         });
 
-        // Auto-Translate Multi-Bahasa untuk Seluruh Halaman
+        // Auto-Translate (Hanya Indonesia & English)
         function googleTranslateElementInit() {
             new google.translate.TranslateElement({
                 pageLanguage: 'id',
-                includedLanguages: 'id,en,ms,ar,ja,ko,zh-CN,de,fr,es',
+                includedLanguages: 'id,en',
                 autoDisplay: false
             }, 'google_translate_element');
         }
 
         function applyOgLanguage(lang) {
+            if (lang !== 'id' && lang !== 'en') lang = 'id';
             localStorage.setItem('og_selected_lang', lang);
 
             if (lang === 'id') {
@@ -293,7 +290,11 @@
         }
 
         document.addEventListener('DOMContentLoaded', function () {
-            const savedLang = localStorage.getItem('og_selected_lang') || 'id';
+            let savedLang = localStorage.getItem('og_selected_lang') || 'id';
+            if (savedLang !== 'id' && savedLang !== 'en') {
+                savedLang = 'id';
+                localStorage.setItem('og_selected_lang', 'id');
+            }
 
             const oldLangLink = document.querySelector('a[href*="/lang/"]');
             if (oldLangLink) {
@@ -305,11 +306,6 @@
                                 class="cursor-pointer appearance-none rounded-full border border-[#E5E7EB] bg-white py-1 pl-3 pr-7 font-['JetBrains_Mono'] text-xs font-semibold text-[#18181B] outline-none transition-colors hover:border-[#D97706] focus:border-[#D97706]">
                                 <option value="id">ID · Indonesia</option>
                                 <option value="en">EN · English</option>
-                                <option value="ms">MS · Melayu</option>
-                                <option value="ar">AR · العربية</option>
-                                <option value="ja">JA · 日本語</option>
-                                <option value="ko">KO · 한국어</option>
-                                <option value="zh-CN">ZH · 中文</option>
                             </select>
                             <svg class="pointer-events-none absolute right-2.5 size-3 text-[#71717A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />

@@ -125,16 +125,17 @@
         }
     }
 
-    // Auto-Translate Multi-Bahasa untuk Seluruh Halaman
+    // Auto-Translate (Hanya Indonesia & English)
     function googleTranslateElementInit() {
         new google.translate.TranslateElement({
             pageLanguage: 'id',
-            includedLanguages: 'id,en,ms,ar,ja,ko,zh-CN,de,fr,es',
+            includedLanguages: 'id,en',
             autoDisplay: false
         }, 'google_translate_element');
     }
 
     function applyOgLanguage(lang) {
+        if (lang !== 'id' && lang !== 'en') lang = 'id';
         localStorage.setItem('og_selected_lang', lang);
 
         if (lang === 'id') {
@@ -157,11 +158,14 @@
         }
     }
 
-    // Otomatis sambungkan saklar ID / EN di navbar ke mesin translate penuh & tambahkan pemilih bahasa lain
+    // Otomatis sambungkan saklar ID / EN di navbar ke dropdown ID & EN
     document.addEventListener('DOMContentLoaded', function () {
-        const savedLang = localStorage.getItem('og_selected_lang') || 'id';
+        let savedLang = localStorage.getItem('og_selected_lang') || 'id';
+        if (savedLang !== 'id' && savedLang !== 'en') {
+            savedLang = 'id';
+            localStorage.setItem('og_selected_lang', 'id');
+        }
 
-        // Ganti tombol saklar ID/EN lama di navbar menjadi dropdown multi-bahasa yang rapi
         const oldLangLink = document.querySelector('a[href*="/lang/"]');
         if (oldLangLink) {
             const wrapper = oldLangLink.parentElement;
@@ -172,11 +176,6 @@
                             class="cursor-pointer appearance-none rounded-full border border-line bg-paper py-1 pl-3 pr-7 font-mono text-xs font-semibold text-ink outline-none transition-colors hover:border-amber focus:border-amber">
                             <option value="id">ID · Indonesia</option>
                             <option value="en">EN · English</option>
-                            <option value="ms">MS · Melayu</option>
-                            <option value="ar">AR · العربية</option>
-                            <option value="ja">JA · 日本語</option>
-                            <option value="ko">KO · 한국어</option>
-                            <option value="zh-CN">ZH · 中文</option>
                         </select>
                         <svg class="pointer-events-none absolute right-2.5 size-3 text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
@@ -188,7 +187,7 @@
             }
         }
 
-        // Lindungi merek Bengkel OG dan role badge agar tidak diterjemahkan aneh
+        // Lindungi merek Bengkel OG agar tidak diterjemahkan aneh
         document.querySelectorAll('a[href="{{ route('home') }}"] span').forEach(el => {
             if (el.textContent.includes('Bengkel')) el.classList.add('notranslate');
         });
