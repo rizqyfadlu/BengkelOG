@@ -187,7 +187,7 @@ class AuthController extends Controller
 
         $this->auditLogger->log(
             request: $request,
-            action: "Reset kata sandi melalui tautan pemulihan: {$user->name} ({$user->email})",
+            action: "Mengatur ulang kata sandi via tautan email: {$user->name}",
             target: 'User #' . $user->id,
             auditableType: User::class,
             auditableId: $user->id,

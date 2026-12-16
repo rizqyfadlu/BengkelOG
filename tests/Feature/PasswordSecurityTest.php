@@ -101,6 +101,17 @@ class PasswordSecurityTest extends TestCase
         $user->refresh();
         $this->assertTrue(Hash::check('sandiBaru9', $user->password));
 
+        $resetAudit = AuditLog::latest('id')->first();
+        $this->assertNotNull($resetAudit);
+        $this->assertSame($user->id, $resetAudit->user_id);
+        $this->assertSame(User::class, $resetAudit->auditable_type);
+        $this->assertSame($user->id, $resetAudit->auditable_id);
+        $this->assertStringContainsString('Mengatur ulang kata sandi via tautan email', $resetAudit->action);
+        $this->assertNull($resetAudit->old_values);
+        $this->assertNull($resetAudit->new_values);
+        $this->assertStringNotContainsString('sandiBaru9', $resetAudit->action);
+        $this->assertStringNotContainsString($user->password, $resetAudit->action);
+
         $this->get(route('password.reset.form', [
             'email' => $user->email,
             'token' => $token,
@@ -159,8 +170,13 @@ class PasswordSecurityTest extends TestCase
         $audit = AuditLog::latest('id')->first();
         $this->assertNotNull($audit);
         $this->assertSame($user->id, $audit->user_id);
+        $this->assertSame(User::class, $audit->auditable_type);
+        $this->assertSame($user->id, $audit->auditable_id);
+        $this->assertStringContainsString('Mengubah kata sandi akun', $audit->action);
         $this->assertNull($audit->old_values);
         $this->assertNull($audit->new_values);
+        $this->assertStringNotContainsString('baruSandi9', $audit->action);
+        $this->assertStringNotContainsString($user->password, $audit->action);
 
         $this->get(route('password.reset.form', [
             'email' => $user->email,

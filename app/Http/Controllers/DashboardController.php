@@ -356,7 +356,7 @@ class DashboardController extends Controller
 
         $this->auditLogger->log(
             request: $request,
-            action: "Memperbarui kata sandi akun melalui Profil: {$user->name}",
+            action: "Mengubah kata sandi akun melalui Profil: {$user->name}",
             target: 'User #' . $user->id,
             auditableType: User::class,
             auditableId: $user->id,
