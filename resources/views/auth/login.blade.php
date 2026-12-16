@@ -46,10 +46,11 @@
             <div class="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-xs font-medium text-green-700">{{ session('success') }}</div>
         @endif
         @if($errors->any())
-            <div class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-600">{{ $errors->first() }}</div>
+            <div id="serverErrorBox" class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-600">{{ $errors->first() }}</div>
         @endif
+        <div id="loginLockBox" class="mt-4 hidden rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-600"></div>
 
-        <form method="POST" action="{{ route('login') }}" class="mt-5 space-y-4">
+        <form id="loginForm" method="POST" action="{{ route('login') }}" class="mt-5 space-y-4">
             @csrf
             <div>
                 <label class="block text-xs font-semibold text-[#18181B]">Email</label>
@@ -100,7 +101,7 @@
                     <a href="{{ route('password.request') }}" class="text-xs font-medium text-[#D97706] hover:underline">Lupa kata sandi?</a>
                 </div>
             </div>
-            <button type="submit" class="w-full rounded-xl bg-[#D97706] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#B45309]">
+            <button type="submit" id="btnLoginSubmit" class="w-full rounded-xl bg-[#D97706] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#B45309]">
                 Masuk
             </button>
         </form>
@@ -111,88 +112,187 @@
     </div>
 
     <script>
+        const LOGIN_LIMIT_KEY   = 'og_login_failed_attempts_v1';
+        const MAX_LOGIN_TRIES   = 5;
+        const LOGIN_LOCK_MS     = 3 * 60 * 1000; // 3 menit
+        let wasLoginLocked      = false;
+
         function toggleOgEye(inputId, btn) {
             const input = document.getElementById(inputId);
             const isHidden = input.type === 'password';
             input.type = isHidden ? 'text' : 'password';
             btn.classList.toggle('peeking', isHidden);
         }
+
+        function getActiveLoginAttempts() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(LOGIN_LIMIT_KEY) || '[]');
+                const now = Date.now();
+                const valid = raw.filter(ts => (now - ts) < LOGIN_LOCK_MS);
+                localStorage.setItem(LOGIN_LIMIT_KEY, JSON.stringify(valid));
+                return valid;
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function recordFailedLoginAttempt() {
+            try {
+                const list = getActiveLoginAttempts();
+                list.push(Date.now());
+                localStorage.setItem(LOGIN_LIMIT_KEY, JSON.stringify(list));
+            } catch (e) {}
+        }
+
+        function forceLockLogin() {
+            try {
+                const now = Date.now();
+                localStorage.setItem(LOGIN_LIMIT_KEY, JSON.stringify([now, now, now, now, now]));
+            } catch (e) {}
+        }
+
+        function formatLoginWait(oldestTs) {
+            const remSecs = Math.max(1, Math.ceil((LOGIN_LOCK_MS - (Date.now() - oldestTs)) / 1000));
+            const mins = Math.floor(remSecs / 60);
+            const secs = remSecs % 60;
+            if (mins > 0 && secs > 0) return `${mins} menit ${secs} detik`;
+            if (mins > 0) return `${mins} menit`;
+            return `${secs} detik`;
+        }
+
+        function syncLoginLockState() {
+            const attempts  = getActiveLoginAttempts();
+            const btn       = document.getElementById('btnLoginSubmit');
+            const lockBox   = document.getElementById('loginLockBox');
+            const serverErr = document.getElementById('serverErrorBox');
+
+            if (attempts.length >= MAX_LOGIN_TRIES) {
+                wasLoginLocked = true;
+                const waitText = formatLoginWait(attempts[0]);
+                if (serverErr) serverErr.classList.add('hidden');
+                if (lockBox) {
+                    lockBox.innerText = `Terlalu banyak percobaan masuk yang gagal (maksimal 5 kali). Silakan tunggu ${waitText} lagi atau gunakan menu Lupa Kata Sandi.`;
+                    lockBox.classList.remove('hidden');
+                }
+                if (btn) {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
+                    btn.innerText = `Terkunci (${waitText} lagi)`;
+                }
+                return true;
+            }
+
+            if (wasLoginLocked) {
+                wasLoginLocked = false;
+                if (lockBox) lockBox.classList.add('hidden');
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    btn.innerText = 'Masuk';
+                }
+            }
+            return false;
+        }
+
+        @if(session('success'))
+            try { localStorage.removeItem(LOGIN_LIMIT_KEY); } catch (e) {}
+        @endif
+
+        @if($errors->any())
+            (function () {
+                const msg = @json($errors->first());
+                if (msg.includes('Terlalu banyak percobaan')) {
+                    forceLockLogin();
+                } else if (msg.includes('salah')) {
+                    recordFailedLoginAttempt();
+                }
+            })();
+        @endif
+
+        document.getElementById('loginForm')?.addEventListener('submit', function (e) {
+            if (syncLoginLockState()) {
+                e.preventDefault();
+            }
+        });
+
+        syncLoginLockState();
+        setInterval(syncLoginLockState, 1000);
     </script>
 
     <!-- Global Top Progress Bar & Button Loading Animation -->
-<div id="ogTopLoader" class="pointer-events-none fixed left-0 top-0 z-[9999] h-[3px] w-0 bg-[#D97706] shadow-[0_0_8px_#D97706] transition-all duration-300 ease-out"></div>
+    <div id="ogTopLoader" class="pointer-events-none fixed left-0 top-0 z-[9999] h-[3px] w-0 bg-[#D97706] shadow-[0_0_8px_#D97706] transition-all duration-300 ease-out"></div>
 
-<script>
-    (function () {
-        const loader = document.getElementById('ogTopLoader');
-        let loadInterval = null;
+    <script>
+        (function () {
+            const loader = document.getElementById('ogTopLoader');
+            let loadInterval = null;
 
-        function startTopLoader() {
-            if (!loader) return;
-            clearInterval(loadInterval);
-            loader.style.opacity = '1';
-            loader.style.width = '25%';
-            let progress = 25;
-            loadInterval = setInterval(() => {
-                if (progress < 88) {
-                    progress += Math.random() * 8;
-                    loader.style.width = progress + '%';
+            function startTopLoader() {
+                if (!loader) return;
+                clearInterval(loadInterval);
+                loader.style.opacity = '1';
+                loader.style.width = '25%';
+                let progress = 25;
+                loadInterval = setInterval(() => {
+                    if (progress < 88) {
+                        progress += Math.random() * 8;
+                        loader.style.width = progress + '%';
+                    }
+                }, 250);
+            }
+
+            // Jalankan top bar saat berpindah halaman lewat link <a>
+            document.addEventListener('click', function (e) {
+                const link = e.target.closest('a[href]');
+                if (!link) return;
+                const href = link.getAttribute('href');
+                if (!href || href.startsWith('#') || href.startsWith('javascript:') || link.target === '_blank' || e.ctrlKey || e.metaKey) return;
+                startTopLoader();
+            });
+
+            // Jalankan top bar + animasi spinner pada tombol saat form disubmit
+            document.addEventListener('submit', function (e) {
+                const form = e.target;
+                if (e.defaultPrevented) return;
+                startTopLoader();
+
+                const btn = form.querySelector('button[type="submit"], button:not([type])');
+                if (btn && !btn.dataset.loadingAttached) {
+                    btn.dataset.loadingAttached = '1';
+                    btn.disabled = true;
+                    btn.classList.add('opacity-80', 'cursor-not-allowed');
+                    const originalHtml = btn.innerHTML;
+                    btn.innerHTML = `
+                        <span class="inline-flex items-center justify-center gap-2">
+                            <svg class="size-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                            </svg>
+                            <span>Memproses...</span>
+                        </span>
+                    `;
+                    // Fallback kembalikan tombol jika batal navigasi
+                    setTimeout(() => {
+                        btn.disabled = false;
+                        btn.classList.remove('opacity-80', 'cursor-not-allowed');
+                        btn.innerHTML = originalHtml;
+                        delete btn.dataset.loadingAttached;
+                    }, 12000);
                 }
-            }, 250);
-        }
+            });
 
-        // Jalankan top bar saat berpindah halaman lewat link <a>
-        document.addEventListener('click', function (e) {
-            const link = e.target.closest('a[href]');
-            if (!link) return;
-            const href = link.getAttribute('href');
-            if (!href || href.startsWith('#') || href.startsWith('javascript:') || link.target === '_blank' || e.ctrlKey || e.metaKey) return;
-            startTopLoader();
-        });
-
-        // Jalankan top bar + animasi spinner pada tombol saat form disubmit
-        document.addEventListener('submit', function (e) {
-            const form = e.target;
-            if (e.defaultPrevented) return;
-            startTopLoader();
-
-            const btn = form.querySelector('button[type="submit"], button:not([type])');
-            if (btn && !btn.dataset.loadingAttached) {
-                btn.dataset.loadingAttached = '1';
-                btn.disabled = true;
-                btn.classList.add('opacity-80', 'cursor-not-allowed');
-                const originalHtml = btn.innerHTML;
-                btn.innerHTML = `
-                    <span class="inline-flex items-center justify-center gap-2">
-                        <svg class="size-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
-                            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
-                        </svg>
-                        <span>Memproses...</span>
-                    </span>
-                `;
-                // Fallback kembalikan tombol jika batal navigasi
-                setTimeout(() => {
-                    btn.disabled = false;
-                    btn.classList.remove('opacity-80', 'cursor-not-allowed');
-                    btn.innerHTML = originalHtml;
-                    delete btn.dataset.loadingAttached;
-                }, 12000);
-            }
-        });
-
-        window.addEventListener('pageshow', function () {
-            clearInterval(loadInterval);
-            if (loader) {
-                loader.style.width = '100%';
-                setTimeout(() => {
-                    loader.style.opacity = '0';
-                    loader.style.width = '0%';
-                }, 200);
-            }
-        });
-    })();
-</script>
+            window.addEventListener('pageshow', function () {
+                clearInterval(loadInterval);
+                if (loader) {
+                    loader.style.width = '100%';
+                    setTimeout(() => {
+                        loader.style.opacity = '0';
+                        loader.style.width = '0%';
+                    }, 200);
+                }
+            });
+        })();
+    </script>
 
 </body>
 </html>

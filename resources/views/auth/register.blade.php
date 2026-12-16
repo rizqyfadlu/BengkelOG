@@ -153,6 +153,7 @@
         emailjs.init(EMAILJS_PUBLIC_KEY);
         let generatedOtp = null;
         let cooldownTimer = null;
+        let wasLockedOnScreen = false;
 
         function getActiveAttempts() {
             try {
@@ -174,6 +175,13 @@
             } catch (e) {}
         }
 
+        function forceLockForTwoHours() {
+            try {
+                const now = Date.now();
+                localStorage.setItem(REG_LIMIT_KEY, JSON.stringify([now, now, now]));
+            } catch (e) {}
+        }
+
         function formatRemainingWait(oldestTs) {
             const remMs = Math.max(0, LOCK_WINDOW_MS - (Date.now() - oldestTs));
             const totalMins = Math.ceil(remMs / 60000);
@@ -182,6 +190,44 @@
             if (hrs > 0 && mins > 0) return `${hrs} jam ${mins} menit`;
             if (hrs > 0) return `${hrs} jam`;
             return `${mins} menit`;
+        }
+
+        function syncRegisterLockState() {
+            const attempts = getActiveAttempts();
+            const btn = document.getElementById('btnSendOtp');
+            const resendBtn = document.getElementById('btnResendOtp');
+            const box = document.getElementById('otpStatusBox');
+
+            if (attempts.length >= MAX_EMAIL_ATTEMPTS) {
+                wasLockedOnScreen = true;
+                const waitText = formatRemainingWait(attempts[0]);
+                showStatus(`Batas pengiriman kode OTP pendaftaran telah mencapai maksimal 3 kali. Silakan tunggu ${waitText} lagi sebelum mencoba kembali.`, true);
+                if (btn) {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
+                    btn.innerText = `Terkunci (${waitText} lagi)`;
+                }
+                if (resendBtn) {
+                    resendBtn.disabled = true;
+                    resendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+                return true;
+            }
+
+            if (wasLockedOnScreen) {
+                wasLockedOnScreen = false;
+                if (box) box.classList.add('hidden');
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    btn.innerText = 'Buat Akun';
+                }
+                if (resendBtn) {
+                    resendBtn.disabled = false;
+                    resendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            }
+            return false;
         }
 
         function toggleOgEye(inputId, btn) {
@@ -349,16 +395,13 @@
                     clearInterval(cooldownTimer);
                     textEl.classList.add('hidden');
                     resendB.classList.remove('hidden');
+                    syncRegisterLockState();
                 }
             }, 1000);
         }
 
         async function sendRegisterOtp(isResend = false) {
-            const attempts = getActiveAttempts();
-            if (attempts.length >= MAX_EMAIL_ATTEMPTS) {
-                const waitText = formatRemainingWait(attempts[0]);
-                return showStatus(`Batas pengiriman kode OTP pendaftaran telah mencapai maksimal 3 kali. Silakan tunggu ${waitText} lagi sebelum mencoba kembali.`, true);
-            }
+            if (syncRegisterLockState()) return;
 
             const name = document.getElementById('regName').value.trim();
             const email = document.getElementById('regEmail').value.trim();
@@ -403,7 +446,6 @@
                 resendBtn.innerText = 'Memeriksa...';
             }
 
-            // Cek ke server dulu sebelum mengirim OTP via EmailJS
             try {
                 const checkRes = await fetch("{{ route('register.check') }}", {
                     method: 'POST',
@@ -422,11 +464,9 @@
                 });
 
                 if (checkRes.status === 429) {
-                    btn.disabled = false;
-                    btn.innerText = 'Buat Akun';
-                    resendBtn.disabled = false;
-                    resendBtn.innerText = 'Kirim ulang kode OTP';
-                    return showStatus('Terlalu banyak percobaan pengiriman kode OTP (maksimal 3 kali). Silakan tunggu 2 jam lagi sebelum mencoba kembali.', true);
+                    forceLockForTwoHours();
+                    syncRegisterLockState();
+                    return;
                 }
 
                 const checkData = await checkRes.json().catch(() => ({}));
@@ -503,6 +543,9 @@
             phoneInput.value = phoneCheck.normalized;
             document.getElementById('registerForm').submit();
         }
+
+        syncRegisterLockState();
+        setInterval(syncRegisterLockState, 15000);
     </script>
 
     <!-- Global Top Progress Bar & Button Loading Animation -->

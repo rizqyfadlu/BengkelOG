@@ -89,6 +89,7 @@
 
         emailjs.init(EMAILJS_PUBLIC_KEY);
         let timer = null;
+        let wasLockedOnScreen = false;
 
         function getActiveAttempts() {
             try {
@@ -110,6 +111,13 @@
             } catch (e) {}
         }
 
+        function forceLockForTwoHours() {
+            try {
+                const now = Date.now();
+                localStorage.setItem(FORGOT_LIMIT_KEY, JSON.stringify([now, now, now]));
+            } catch (e) {}
+        }
+
         function formatRemainingWait(oldestTs) {
             const remMs = Math.max(0, LOCK_WINDOW_MS - (Date.now() - oldestTs));
             const totalMins = Math.ceil(remMs / 60000);
@@ -118,6 +126,47 @@
             if (hrs > 0 && mins > 0) return `${hrs} jam ${mins} menit`;
             if (hrs > 0) return `${hrs} jam`;
             return `${mins} menit`;
+        }
+
+        function syncForgotLockState(isResend = false) {
+            const attempts = getActiveAttempts();
+            const btn = document.getElementById('btnSendLink');
+            const resendBtn = document.getElementById('btnForgotResend');
+            const err1 = document.getElementById('forgotErr');
+            const err2 = document.getElementById('forgotResendErr');
+
+            if (attempts.length >= MAX_EMAIL_ATTEMPTS) {
+                wasLockedOnScreen = true;
+                const waitText = formatRemainingWait(attempts[0]);
+                const msg = `Batas permintaan reset kata sandi telah mencapai maksimal 3 kali. Silakan tunggu ${waitText} lagi sebelum mencoba kembali.`;
+                showForgotError(msg, isResend);
+                if (btn) {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
+                    btn.innerText = `Terkunci (${waitText} lagi)`;
+                }
+                if (resendBtn) {
+                    resendBtn.disabled = true;
+                    resendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+                return true;
+            }
+
+            if (wasLockedOnScreen) {
+                wasLockedOnScreen = false;
+                if (err1) err1.classList.add('hidden');
+                if (err2) err2.classList.add('hidden');
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    btn.innerText = 'Verifikasi dengan link email';
+                }
+                if (resendBtn) {
+                    resendBtn.disabled = false;
+                    resendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            }
+            return false;
         }
 
         function maskEmail(email) {
@@ -140,6 +189,7 @@
             document.getElementById('forgotStep2').classList.add('hidden');
             document.getElementById('forgotStep1').classList.remove('hidden');
             if (timer) clearInterval(timer);
+            syncForgotLockState(false);
         }
 
         function startTimer() {
@@ -160,6 +210,7 @@
                     clearInterval(timer);
                     pEl.classList.add('hidden');
                     bEl.classList.remove('hidden');
+                    syncForgotLockState(true);
                 }
             }, 1000);
         }
@@ -170,11 +221,7 @@
             if (err1) err1.classList.add('hidden');
             if (err2) err2.classList.add('hidden');
 
-            const attempts = getActiveAttempts();
-            if (attempts.length >= MAX_EMAIL_ATTEMPTS) {
-                const waitText = formatRemainingWait(attempts[0]);
-                return showForgotError(`Batas permintaan reset kata sandi telah mencapai maksimal 3 kali. Silakan tunggu ${waitText} lagi sebelum mencoba kembali.`, isResend);
-            }
+            if (syncForgotLockState(isResend)) return;
 
             const email = document.getElementById('resetEmail').value.trim();
             if (!email) return;
@@ -196,9 +243,9 @@
                 });
 
                 if (res.status === 429) {
-                    btn.disabled = false;
-                    if (resendBtn) resendBtn.disabled = false;
-                    return showForgotError('Terlalu banyak percobaan reset kata sandi (maksimal 3 kali). Silakan tunggu 2 jam lagi sebelum mencoba kembali.', isResend);
+                    forceLockForTwoHours();
+                    syncForgotLockState(isResend);
+                    return;
                 }
 
                 const data = await res.json().catch(() => ({}));
@@ -230,6 +277,12 @@
                 showForgotError('Gagal mengirim tautan reset kata sandi. Periksa koneksi internet atau konfigurasi EmailJS Anda.', isResend);
             }
         }
+
+        syncForgotLockState(false);
+        setInterval(() => {
+            const onStep2 = !document.getElementById('forgotStep2').classList.contains('hidden');
+            syncForgotLockState(onStep2);
+        }, 15000);
     </script>
 
     <!-- Global Top Progress Bar & Button Loading Animation -->
