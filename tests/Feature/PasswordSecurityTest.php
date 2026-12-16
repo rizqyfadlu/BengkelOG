@@ -43,6 +43,8 @@ class PasswordSecurityTest extends TestCase
 
     public function test_forgot_password_token_endpoint_validates_email_and_binds_password_hash(): void
     {
+        $this->freezeTime();
+
         $this->postJson(route('password.token'), [
             'email' => 'tidakada@gmail.com',
         ])->assertStatus(422);
@@ -59,13 +61,18 @@ class PasswordSecurityTest extends TestCase
             'email' => '  RizqyPratama@gmail.com ',
         ]);
 
+        $expectedExpires = now()->addMinutes(30)->timestamp;
+
         $response->assertOk()
-            ->assertJsonStructure(['token', 'name'])
-            ->assertJson(['name' => 'Rizqy Pratama']);
+            ->assertJsonStructure(['token', 'expires', 'name'])
+            ->assertJson([
+                'expires' => $expectedExpires,
+                'name' => 'Rizqy Pratama',
+            ]);
 
         $expected = hash_hmac(
             'sha256',
-            strtolower(trim($user->email)) . '|' . $user->password,
+            strtolower(trim($user->email)) . '|' . $expectedExpires . '|' . $user->password,
             (string) config('app.key')
         );
 
@@ -82,17 +89,39 @@ class PasswordSecurityTest extends TestCase
             'role' => 'user',
         ]);
 
-        $token = app(PasswordResetTokenService::class)->generate($user);
+        $tokenService = app(PasswordResetTokenService::class);
+        $expires = $tokenService->generateExpiresTimestamp();
+        $token = $tokenService->generate($user, $expires);
 
         $this->get(route('password.reset.form', [
             'email' => $user->email,
+            'expires' => $expires,
             'token' => $token,
         ]))
             ->assertOk()
-            ->assertSee('Buat Kata Sandi Baru');
+            ->assertSee('Buat Kata Sandi Baru')
+            ->assertSee('name="expires" value="' . $expires . '"', false);
+
+        // Tampered expires parameter must be rejected on both GET and POST
+        $this->get(route('password.reset.form', [
+            'email' => $user->email,
+            'expires' => $expires + 60,
+            'token' => $token,
+        ]))
+            ->assertOk()
+            ->assertSee('Tautan Reset Tidak Valid atau Kedaluwarsa');
 
         $this->post(route('password.update'), [
             'email' => $user->email,
+            'expires' => $expires + 60,
+            'token' => $token,
+            'password' => 'sandiBaru9',
+            'password_confirmation' => 'sandiBaru9',
+        ])->assertStatus(403);
+
+        $this->post(route('password.update'), [
+            'email' => $user->email,
+            'expires' => $expires,
             'token' => $token,
             'password' => 'sandiBaru9',
             'password_confirmation' => 'sandiBaru9',
@@ -114,6 +143,7 @@ class PasswordSecurityTest extends TestCase
 
         $this->get(route('password.reset.form', [
             'email' => $user->email,
+            'expires' => $expires,
             'token' => $token,
         ]))
             ->assertOk()
@@ -121,10 +151,59 @@ class PasswordSecurityTest extends TestCase
 
         $this->post(route('password.update'), [
             'email' => $user->email,
+            'expires' => $expires,
             'token' => $token,
             'password' => 'sandiLain9',
             'password_confirmation' => 'sandiLain9',
         ])->assertStatus(403);
+    }
+
+    public function test_reset_password_link_expires_after_30_minutes_even_when_unused(): void
+    {
+        $this->freezeTime();
+
+        $user = User::create([
+            'name' => 'Dewi Lestari',
+            'email' => 'dewilestari@gmail.com',
+            'phone' => '6281234500005',
+            'password' => Hash::make('AwalPass1'),
+            'role' => 'user',
+        ]);
+
+        $tokenService = app(PasswordResetTokenService::class);
+        $expires = $tokenService->generateExpiresTimestamp();
+        $token = $tokenService->generate($user, $expires);
+
+        $this->travel(29)->minutes();
+
+        $this->get(route('password.reset.form', [
+            'email' => $user->email,
+            'expires' => $expires,
+            'token' => $token,
+        ]))
+            ->assertOk()
+            ->assertSee('Buat Kata Sandi Baru');
+
+        $this->travel(2)->minutes(); // Total 31 minutes elapsed
+
+        $this->get(route('password.reset.form', [
+            'email' => $user->email,
+            'expires' => $expires,
+            'token' => $token,
+        ]))
+            ->assertOk()
+            ->assertSee('Tautan Reset Tidak Valid atau Kedaluwarsa');
+
+        $this->post(route('password.update'), [
+            'email' => $user->email,
+            'expires' => $expires,
+            'token' => $token,
+            'password' => 'sandiBaru9',
+            'password_confirmation' => 'sandiBaru9',
+        ])->assertStatus(403);
+
+        $user->refresh();
+        $this->assertTrue(Hash::check('AwalPass1', $user->password));
     }
 
     public function test_profile_password_update_requires_current_password_logs_audit_and_invalidates_reset_token(): void
@@ -137,7 +216,9 @@ class PasswordSecurityTest extends TestCase
             'role' => 'user',
         ]);
 
-        $oldToken = app(PasswordResetTokenService::class)->generate($user);
+        $tokenService = app(PasswordResetTokenService::class);
+        $oldExpires = $tokenService->generateExpiresTimestamp();
+        $oldToken = $tokenService->generate($user, $oldExpires);
 
         $this->actingAs($user)
             ->post(route('profile.password.update'), [
@@ -180,6 +261,7 @@ class PasswordSecurityTest extends TestCase
 
         $this->get(route('password.reset.form', [
             'email' => $user->email,
+            'expires' => $oldExpires,
             'token' => $oldToken,
         ]))
             ->assertOk()

@@ -109,7 +109,7 @@
                         <circle cx="10" cy="10" r="8"/>
                         <path stroke-linecap="round" d="M10 6.2v4.3m0 3h.01"/>
                     </svg>
-                    <span id="passHintText">Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.</span>
+                    <span id="passHintText">Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar huruf kecil dan angka.</span>
                 </div>
             </div>
 
@@ -249,7 +249,7 @@
             const validFormat = /[A-Z]/.test(pass) && /[a-z]/.test(pass) && /[0-9]/.test(pass) && pass.length >= 8;
 
             if (!validFormat) {
-                hintText.innerText = 'Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.';
+                hintText.innerText = 'Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar huruf kecil dan angka.';
                 hintRow.classList.remove('hidden');
                 hintRow.classList.add('flex');
                 passInput.classList.add('border-[#DC2626]');

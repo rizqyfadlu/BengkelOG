@@ -4,7 +4,7 @@ namespace App\Support;
 
 class PasswordRules
 {
-    public const COMPLEXITY_MESSAGE = 'Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.';
+    public const COMPLEXITY_MESSAGE = 'Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar huruf kecil dan angka.';
 
     /**
      * Return standard password validation rules shared across auth and profile forms.

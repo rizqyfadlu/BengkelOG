@@ -25,6 +25,7 @@ class ResetPasswordRequest extends FormRequest
     {
         return [
             'email' => ['required', 'email', 'exists:users,email'],
+            'expires' => ['required', 'integer'],
             'token' => ['required', 'string'],
             'password' => PasswordRules::rules(),
         ];
@@ -36,6 +37,8 @@ class ResetPasswordRequest extends FormRequest
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format alamat email tidak valid.',
             'email.exists' => 'Akun dengan email tersebut tidak ditemukan.',
+            'expires.required' => 'Tautan reset tidak valid atau sudah kedaluwarsa.',
+            'expires.integer' => 'Tautan reset tidak valid atau sudah kedaluwarsa.',
             'token.required' => 'Token reset kata sandi tidak valid.',
         ], PasswordRules::messages());
     }

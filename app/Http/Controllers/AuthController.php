@@ -153,8 +153,11 @@ class AuthController extends Controller
             ], 422);
         }
 
+        $expires = $this->passwordResetTokenService->generateExpiresTimestamp();
+
         return response()->json([
-            'token' => $this->passwordResetTokenService->generate($user),
+            'token' => $this->passwordResetTokenService->generate($user, $expires),
+            'expires' => $expires,
             'name' => $user->name,
         ]);
     }
@@ -162,11 +165,13 @@ class AuthController extends Controller
     public function showResetForm(Request $request)
     {
         $email = strtolower(trim((string) $request->query('email', '')));
+        $expires = (string) $request->query('expires', '');
         $token = (string) $request->query('token', '');
-        $isValidLink = $this->passwordResetTokenService->verifyByEmail($email, $token);
+        $isValidLink = $this->passwordResetTokenService->verifyByEmail($email, $token, $expires);
 
         return view('auth.reset', [
             'email' => $email,
+            'expires' => $expires,
             'token' => $token,
             'isValidLink' => $isValidLink,
         ]);
@@ -178,7 +183,12 @@ class AuthController extends Controller
         $user = User::where('email', $data['email'])->firstOrFail();
 
         abort_unless(
-            $this->passwordResetTokenService->verify($user, (string) $data['token']),
+            $this->passwordResetTokenService->verify(
+                $user,
+                (string) $data['token'],
+                $data['expires'],
+                (string) $data['email']
+            ),
             403,
             'Tautan reset tidak valid atau sudah kedaluwarsa.'
         );

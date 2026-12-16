@@ -163,7 +163,7 @@
             </div>
 
             <p class="mt-2.5 text-[11px] text-muted">
-                Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.
+                Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar huruf kecil dan angka.
             </p>
 
             <div id="profilePassHintRow" class="mt-2 hidden items-start gap-1.5 text-[11px] leading-snug text-danger">
@@ -171,7 +171,7 @@
                     <circle cx="10" cy="10" r="8"/>
                     <path stroke-linecap="round" d="M10 6.2v4.3m0 3h.01"/>
                 </svg>
-                <span id="profilePassHintText">Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.</span>
+                <span id="profilePassHintText">Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar huruf kecil dan angka.</span>
             </div>
         </div>
 
@@ -241,7 +241,7 @@
 
         const validFormat = /[A-Z]/.test(pass) && /[a-z]/.test(pass) && /[0-9]/.test(pass) && pass.length >= 8;
         if (!validFormat) {
-            return showError('Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.', passInput);
+            return showError('Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar huruf kecil dan angka.', passInput);
         }
 
         if (curr && pass === curr) {

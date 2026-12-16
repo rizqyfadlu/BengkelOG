@@ -17,7 +17,11 @@
 </head>
 <body class="flex min-h-screen items-center justify-center bg-[#F5F5F4] p-4 font-['Inter'] text-[#18181B] antialiased">
     @php
-        $isValidLink = $isValidLink ?? false;
+        $email = strtolower(trim((string) ($email ?? request()->query('email', ''))));
+        $expires = (string) ($expires ?? request()->query('expires', ''));
+        $token = (string) ($token ?? request()->query('token', ''));
+        $hasValidExpiry = is_numeric($expires) && ctype_digit($expires) && now()->timestamp <= (int) $expires;
+        $isValidLink = ($isValidLink ?? false) && $hasValidExpiry;
     @endphp
 
     <div class="relative w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 md:p-8 shadow-sm">
@@ -34,7 +38,7 @@
             <div class="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-center">
                 <p class="text-sm font-bold text-red-700">Tautan Reset Tidak Valid atau Kedaluwarsa</p>
                 <p class="mt-1 text-xs leading-relaxed text-red-600">
-                    Tautan pengaturan ulang kata sandi tidak cocok atau sudah tidak berlaku. Silakan minta tautan baru melalui halaman Lupa Kata Sandi.
+                    Tautan pengaturan ulang kata sandi tidak cocok, sudah melewati batas waktu 30 menit, atau sudah pernah digunakan. Silakan minta tautan baru melalui halaman Lupa Kata Sandi.
                 </p>
                 <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
                     <a href="{{ route('password.request') }}" class="inline-block rounded-lg bg-[#D97706] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B45309]">
@@ -58,6 +62,7 @@
             <form method="POST" action="{{ route('password.update') }}" onsubmit="if (!validateResetPass(true)) event.preventDefault();" class="mt-5 space-y-4">
                 @csrf
                 <input type="hidden" name="email" value="{{ $email }}">
+                <input type="hidden" name="expires" value="{{ $expires }}">
                 <input type="hidden" name="token" value="{{ $token }}">
 
                 <div>
@@ -103,7 +108,7 @@
                         <circle cx="10" cy="10" r="8"/>
                         <path stroke-linecap="round" d="M10 6.2v4.3m0 3h.01"/>
                     </svg>
-                    <span id="passHintText">Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.</span>
+                    <span id="passHintText">Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar huruf kecil dan angka.</span>
                 </div>
 
                 <button type="submit"
@@ -141,7 +146,7 @@
 
             const validFormat = /[A-Z]/.test(pass) && /[a-z]/.test(pass) && /[0-9]/.test(pass) && pass.length >= 8;
             if (!validFormat) {
-                hintText.innerText = 'Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.';
+                hintText.innerText = 'Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar huruf kecil dan angka.';
                 hintRow.classList.remove('hidden');
                 hintRow.classList.add('flex');
                 passInput.classList.add('border-[#DC2626]');

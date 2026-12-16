@@ -146,7 +146,7 @@
                 });
 
                 const data = await response.json().catch(() => ({}));
-                if (!response.ok || !data.token) {
+                if (!response.ok || !data.token || !data.expires) {
                     const errorMessage = data?.errors?.email?.[0] || data?.message || 'Email tidak terdaftar atau tidak dapat diproses.';
                     err.innerText = errorMessage;
                     err.classList.remove('hidden');
@@ -154,7 +154,7 @@
                     return;
                 }
 
-                const resetUrl = `${window.location.origin}/reset-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(data.token)}`;
+                const resetUrl = `${window.location.origin}/reset-password?email=${encodeURIComponent(email)}&expires=${encodeURIComponent(data.expires)}&token=${encodeURIComponent(data.token)}`;
 
                 await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
                     to_email: email,
