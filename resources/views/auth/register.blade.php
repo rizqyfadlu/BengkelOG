@@ -146,10 +146,43 @@
         const EMAILJS_PUBLIC_KEY  = 'Jnk5SxTnSODIVKp2k';
         const EMAILJS_SERVICE_ID  = 'service_4ccs6oo';
         const EMAILJS_TEMPLATE_ID = 'template_g7tccio';
+        const REG_LIMIT_KEY       = 'og_register_email_attempts_v1';
+        const MAX_EMAIL_ATTEMPTS  = 3;
+        const LOCK_WINDOW_MS      = 2 * 60 * 60 * 1000; // 2 jam
 
         emailjs.init(EMAILJS_PUBLIC_KEY);
         let generatedOtp = null;
         let cooldownTimer = null;
+
+        function getActiveAttempts() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(REG_LIMIT_KEY) || '[]');
+                const now = Date.now();
+                const valid = raw.filter(ts => (now - ts) < LOCK_WINDOW_MS);
+                localStorage.setItem(REG_LIMIT_KEY, JSON.stringify(valid));
+                return valid;
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function recordEmailAttempt() {
+            try {
+                const list = getActiveAttempts();
+                list.push(Date.now());
+                localStorage.setItem(REG_LIMIT_KEY, JSON.stringify(list));
+            } catch (e) {}
+        }
+
+        function formatRemainingWait(oldestTs) {
+            const remMs = Math.max(0, LOCK_WINDOW_MS - (Date.now() - oldestTs));
+            const totalMins = Math.ceil(remMs / 60000);
+            const hrs = Math.floor(totalMins / 60);
+            const mins = totalMins % 60;
+            if (hrs > 0 && mins > 0) return `${hrs} jam ${mins} menit`;
+            if (hrs > 0) return `${hrs} jam`;
+            return `${mins} menit`;
+        }
 
         function toggleOgEye(inputId, btn) {
             const input = document.getElementById(inputId);
@@ -158,7 +191,6 @@
             btn.classList.toggle('peeking', isHidden);
         }
 
-        // Normalisasi diam-diam ke 628... & validasi tanpa membocorkan aturan deteksi
         function validateAndNormalizeIndoPhone(raw) {
             const genericError = 'Nomor HP / WhatsApp tidak valid atau tidak aktif. Periksa kembali nomor Anda.';
 
@@ -322,6 +354,12 @@
         }
 
         async function sendRegisterOtp(isResend = false) {
+            const attempts = getActiveAttempts();
+            if (attempts.length >= MAX_EMAIL_ATTEMPTS) {
+                const waitText = formatRemainingWait(attempts[0]);
+                return showStatus(`Batas pengiriman kode OTP pendaftaran telah mencapai maksimal 3 kali. Silakan tunggu ${waitText} lagi sebelum mencoba kembali.`, true);
+            }
+
             const name = document.getElementById('regName').value.trim();
             const email = document.getElementById('regEmail').value.trim();
             const phoneInput = document.getElementById('regPhone');
@@ -359,7 +397,7 @@
 
             if (!isResend) {
                 btn.disabled = true;
-                btn.innerText = 'Memproses pendaftaran...';
+                btn.innerText = 'Memeriksa ketersediaan akun...';
             } else {
                 resendBtn.disabled = true;
                 resendBtn.innerText = 'Memeriksa...';
@@ -382,6 +420,14 @@
                         password_confirmation: conf
                     })
                 });
+
+                if (checkRes.status === 429) {
+                    btn.disabled = false;
+                    btn.innerText = 'Buat Akun';
+                    resendBtn.disabled = false;
+                    resendBtn.innerText = 'Kirim ulang kode OTP';
+                    return showStatus('Terlalu banyak percobaan pengiriman kode OTP (maksimal 3 kali). Silakan tunggu 2 jam lagi sebelum mencoba kembali.', true);
+                }
 
                 const checkData = await checkRes.json().catch(() => ({}));
                 if (!checkRes.ok) {
@@ -423,7 +469,12 @@
                 otp_code: generatedOtp,
                 purpose: 'Pendaftaran Akun Baru Bengkel OG'
             }).then(() => {
-                showStatus((isResend ? 'Kode OTP baru telah dikirim ulang ke ' : 'Kode OTP 6 digit telah dikirim ke ') + email + '. Cek Inbox / Spam.');
+                recordEmailAttempt();
+                const sisaKirim = Math.max(0, MAX_EMAIL_ATTEMPTS - getActiveAttempts().length);
+                const infoSisa = sisaKirim > 0
+                    ? ` (Sisa percobaan kirim kode: ${sisaKirim}x dalam 2 jam)`
+                    : ' (Batas 3x kirim tercapai; percobaan berikutnya baru tersedia 2 jam lagi)';
+                showStatus((isResend ? 'Kode OTP baru telah dikirim ulang ke ' : 'Kode OTP 6 digit telah dikirim ke ') + email + '. Cek Inbox / Spam.' + infoSisa);
                 document.getElementById('otpSection').classList.remove('hidden');
                 btn.classList.add('hidden');
                 document.getElementById('btnVerifySubmit').classList.remove('hidden');

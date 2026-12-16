@@ -68,10 +68,12 @@
                 </svg>
             </div>
 
+            <div id="forgotResendErr" class="mb-3 hidden rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs font-medium text-red-600"></div>
+
             <p id="forgotCountdown" class="text-xs text-[#71717A]">
                 Mohon menunggu <span id="forgotSec" class="font-mono font-bold text-[#DC2626]">60</span> detik sebelum mengirim ulang.
             </p>
-            <button type="button" id="btnForgotResend" onclick="sendForgotLink()" class="hidden mt-2 text-xs font-semibold text-[#D97706] hover:underline">
+            <button type="button" id="btnForgotResend" onclick="sendForgotLink(true)" class="hidden mt-2 text-xs font-semibold text-[#D97706] hover:underline">
                 Kirim ulang tautan email
             </button>
         </div>
@@ -81,11 +83,42 @@
         const EMAILJS_PUBLIC_KEY  = 'Jnk5SxTnSODIVKp2k';
         const EMAILJS_SERVICE_ID  = 'service_4ccs6oo';
         const EMAILJS_TEMPLATE_ID = 'template_3kcxdm5';
-        const TOKEN_ENDPOINT      = @json(route('password.token'));
-        const CSRF_TOKEN          = @json(csrf_token());
+        const FORGOT_LIMIT_KEY    = 'og_forgot_email_attempts_v1';
+        const MAX_EMAIL_ATTEMPTS  = 3;
+        const LOCK_WINDOW_MS      = 2 * 60 * 60 * 1000; // 2 jam
 
         emailjs.init(EMAILJS_PUBLIC_KEY);
         let timer = null;
+
+        function getActiveAttempts() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(FORGOT_LIMIT_KEY) || '[]');
+                const now = Date.now();
+                const valid = raw.filter(ts => (now - ts) < LOCK_WINDOW_MS);
+                localStorage.setItem(FORGOT_LIMIT_KEY, JSON.stringify(valid));
+                return valid;
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function recordEmailAttempt() {
+            try {
+                const list = getActiveAttempts();
+                list.push(Date.now());
+                localStorage.setItem(FORGOT_LIMIT_KEY, JSON.stringify(list));
+            } catch (e) {}
+        }
+
+        function formatRemainingWait(oldestTs) {
+            const remMs = Math.max(0, LOCK_WINDOW_MS - (Date.now() - oldestTs));
+            const totalMins = Math.ceil(remMs / 60000);
+            const hrs = Math.floor(totalMins / 60);
+            const mins = totalMins % 60;
+            if (hrs > 0 && mins > 0) return `${hrs} jam ${mins} menit`;
+            if (hrs > 0) return `${hrs} jam`;
+            return `${mins} menit`;
+        }
 
         function maskEmail(email) {
             const [local, domain] = email.split('@');
@@ -93,6 +126,14 @@
             return local.length > 2
                 ? local[0] + '*'.repeat(Math.max(4, local.length - 2)) + local[local.length - 1] + '@' + domain
                 : email;
+        }
+
+        function showForgotError(msg, isResend = false) {
+            const target = document.getElementById(isResend ? 'forgotResendErr' : 'forgotErr');
+            if (target) {
+                target.innerText = msg;
+                target.classList.remove('hidden');
+            }
         }
 
         function backToStep1() {
@@ -123,35 +164,49 @@
             }, 1000);
         }
 
-        async function sendForgotLink() {
+        async function sendForgotLink(isResend = false) {
+            const err1 = document.getElementById('forgotErr');
+            const err2 = document.getElementById('forgotResendErr');
+            if (err1) err1.classList.add('hidden');
+            if (err2) err2.classList.add('hidden');
+
+            const attempts = getActiveAttempts();
+            if (attempts.length >= MAX_EMAIL_ATTEMPTS) {
+                const waitText = formatRemainingWait(attempts[0]);
+                return showForgotError(`Batas permintaan reset kata sandi telah mencapai maksimal 3 kali. Silakan tunggu ${waitText} lagi sebelum mencoba kembali.`, isResend);
+            }
+
             const email = document.getElementById('resetEmail').value.trim();
             if (!email) return;
 
             const btn = document.getElementById('btnSendLink');
             const resendBtn = document.getElementById('btnForgotResend');
-            const err = document.getElementById('forgotErr');
-            err.classList.add('hidden');
             btn.disabled = true;
             if (resendBtn) resendBtn.disabled = true;
 
             try {
-                const response = await fetch(TOKEN_ENDPOINT, {
+                const res = await fetch("{{ route('password.token') }}", {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
-                        'X-CSRF-TOKEN': CSRF_TOKEN,
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
                     },
-                    body: JSON.stringify({ email }),
+                    body: JSON.stringify({ email: email })
                 });
 
-                const data = await response.json().catch(() => ({}));
-                if (!response.ok || !data.token || !data.expires) {
-                    const errorMessage = data?.errors?.email?.[0] || data?.message || 'Email tidak terdaftar atau tidak dapat diproses.';
-                    err.innerText = errorMessage;
-                    err.classList.remove('hidden');
-                    backToStep1();
-                    return;
+                if (res.status === 429) {
+                    btn.disabled = false;
+                    if (resendBtn) resendBtn.disabled = false;
+                    return showForgotError('Terlalu banyak percobaan reset kata sandi (maksimal 3 kali). Silakan tunggu 2 jam lagi sebelum mencoba kembali.', isResend);
+                }
+
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.token) {
+                    btn.disabled = false;
+                    if (resendBtn) resendBtn.disabled = false;
+                    const msg = data.message || (data.errors && data.errors.email && data.errors.email[0]) || 'Email tidak terdaftar pada sistem Bengkel OG.';
+                    return showForgotError(msg, isResend);
                 }
 
                 const resetUrl = `${window.location.origin}/reset-password?email=${encodeURIComponent(email)}&expires=${encodeURIComponent(data.expires)}&token=${encodeURIComponent(data.token)}`;
@@ -162,95 +217,91 @@
                     reset_link: resetUrl,
                 });
 
+                recordEmailAttempt();
+                btn.disabled = false;
+                if (resendBtn) resendBtn.disabled = false;
                 document.getElementById('maskedEmailDisplay').innerText = maskEmail(email);
                 document.getElementById('forgotStep1').classList.add('hidden');
                 document.getElementById('forgotStep2').classList.remove('hidden');
                 startTimer();
             } catch (e) {
-                err.innerText = 'Gagal mengirim tautan reset kata sandi. Pastikan koneksi dan konfigurasi EmailJS Anda benar.';
-                err.classList.remove('hidden');
-                backToStep1();
-            } finally {
                 btn.disabled = false;
                 if (resendBtn) resendBtn.disabled = false;
+                showForgotError('Gagal mengirim tautan reset kata sandi. Periksa koneksi internet atau konfigurasi EmailJS Anda.', isResend);
             }
         }
     </script>
 
     <!-- Global Top Progress Bar & Button Loading Animation -->
-<div id="ogTopLoader" class="pointer-events-none fixed left-0 top-0 z-[9999] h-[3px] w-0 bg-[#D97706] shadow-[0_0_8px_#D97706] transition-all duration-300 ease-out"></div>
+    <div id="ogTopLoader" class="pointer-events-none fixed left-0 top-0 z-[9999] h-[3px] w-0 bg-[#D97706] shadow-[0_0_8px_#D97706] transition-all duration-300 ease-out"></div>
 
-<script>
-    (function () {
-        const loader = document.getElementById('ogTopLoader');
-        let loadInterval = null;
+    <script>
+        (function () {
+            const loader = document.getElementById('ogTopLoader');
+            let loadInterval = null;
 
-        function startTopLoader() {
-            if (!loader) return;
-            clearInterval(loadInterval);
-            loader.style.opacity = '1';
-            loader.style.width = '25%';
-            let progress = 25;
-            loadInterval = setInterval(() => {
-                if (progress < 88) {
-                    progress += Math.random() * 8;
-                    loader.style.width = progress + '%';
+            function startTopLoader() {
+                if (!loader) return;
+                clearInterval(loadInterval);
+                loader.style.opacity = '1';
+                loader.style.width = '25%';
+                let progress = 25;
+                loadInterval = setInterval(() => {
+                    if (progress < 88) {
+                        progress += Math.random() * 8;
+                        loader.style.width = progress + '%';
+                    }
+                }, 250);
+            }
+
+            document.addEventListener('click', function (e) {
+                const link = e.target.closest('a[href]');
+                if (!link) return;
+                const href = link.getAttribute('href');
+                if (!href || href.startsWith('#') || href.startsWith('javascript:') || link.target === '_blank' || e.ctrlKey || e.metaKey) return;
+                startTopLoader();
+            });
+
+            document.addEventListener('submit', function (e) {
+                const form = e.target;
+                if (e.defaultPrevented) return;
+                startTopLoader();
+
+                const btn = form.querySelector('button[type="submit"], button:not([type])');
+                if (btn && !btn.dataset.loadingAttached) {
+                    btn.dataset.loadingAttached = '1';
+                    btn.disabled = true;
+                    btn.classList.add('opacity-80', 'cursor-not-allowed');
+                    const originalHtml = btn.innerHTML;
+                    btn.innerHTML = `
+                        <span class="inline-flex items-center justify-center gap-2">
+                            <svg class="size-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                            </svg>
+                            <span>Memproses...</span>
+                        </span>
+                    `;
+                    setTimeout(() => {
+                        btn.disabled = false;
+                        btn.classList.remove('opacity-80', 'cursor-not-allowed');
+                        btn.innerHTML = originalHtml;
+                        delete btn.dataset.loadingAttached;
+                    }, 35000);
                 }
-            }, 250);
-        }
+            });
 
-        // Jalankan top bar saat berpindah halaman lewat link <a>
-        document.addEventListener('click', function (e) {
-            const link = e.target.closest('a[href]');
-            if (!link) return;
-            const href = link.getAttribute('href');
-            if (!href || href.startsWith('#') || href.startsWith('javascript:') || link.target === '_blank' || e.ctrlKey || e.metaKey) return;
-            startTopLoader();
-        });
-
-        // Jalankan top bar + animasi spinner pada tombol saat form disubmit
-        document.addEventListener('submit', function (e) {
-            const form = e.target;
-            if (e.defaultPrevented) return;
-            startTopLoader();
-
-            const btn = form.querySelector('button[type="submit"], button:not([type])');
-            if (btn && !btn.dataset.loadingAttached) {
-                btn.dataset.loadingAttached = '1';
-                btn.disabled = true;
-                btn.classList.add('opacity-80', 'cursor-not-allowed');
-                const originalHtml = btn.innerHTML;
-                btn.innerHTML = `
-                    <span class="inline-flex items-center justify-center gap-2">
-                        <svg class="size-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
-                            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
-                        </svg>
-                        <span>Memproses...</span>
-                    </span>
-                `;
-                // Fallback kembalikan tombol jika batal navigasi
-                setTimeout(() => {
-                    btn.disabled = false;
-                    btn.classList.remove('opacity-80', 'cursor-not-allowed');
-                    btn.innerHTML = originalHtml;
-                    delete btn.dataset.loadingAttached;
-                }, 12000);
-            }
-        });
-
-        window.addEventListener('pageshow', function () {
-            clearInterval(loadInterval);
-            if (loader) {
-                loader.style.width = '100%';
-                setTimeout(() => {
-                    loader.style.opacity = '0';
-                    loader.style.width = '0%';
-                }, 200);
-            }
-        });
-    })();
-</script>
-
+            window.addEventListener('pageshow', function () {
+                clearInterval(loadInterval);
+                if (loader) {
+                    loader.style.width = '100%';
+                    setTimeout(() => {
+                        loader.style.opacity = '0';
+                        loader.style.width = '0%';
+                    }, 200);
+                }
+            });
+        })();
+    </script>
 </body>
 </html>
