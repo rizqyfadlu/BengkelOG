@@ -21,6 +21,47 @@ class AuthController extends Controller
     ) {
     }
 
+    public static function canonicalizeEmail(string $email): string
+    {
+        $clean = strtolower(trim($email));
+        $parts = explode('@', $clean);
+        if (count($parts) !== 2) {
+            return $clean;
+        }
+
+        [$local, $domain] = $parts;
+        if (in_array($domain, ['gmail.com', 'googlemail.com'], true)) {
+            $local = explode('+', $local)[0];
+            $local = str_replace('.', '', $local);
+        }
+
+        return $local . '@' . $domain;
+    }
+
+    public static function isEmailAlreadyRegistered(string $email): bool
+    {
+        $clean = strtolower(trim($email));
+        if (User::whereRaw('LOWER(email) = ?', [$clean])->exists()) {
+            return true;
+        }
+
+        $parts = explode('@', $clean);
+        if (count($parts) === 2 && in_array($parts[1], ['gmail.com', 'googlemail.com'], true)) {
+            $canonicalTarget = self::canonicalizeEmail($clean);
+            $existingGmails = User::where('email', 'like', '%@gmail.com')
+                ->orWhere('email', 'like', '%@googlemail.com')
+                ->pluck('email');
+
+            foreach ($existingGmails as $existingEmail) {
+                if (self::canonicalizeEmail((string) $existingEmail) === $canonicalTarget) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public static function normalizeAndValidateIndoPhone(?string $rawPhone): array
     {
         $genericError = 'Nomor HP / WhatsApp tidak valid atau tidak aktif. Periksa kembali nomor Anda.';
@@ -98,12 +139,100 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
+    public function checkRegisterAvailability(Request $request): JsonResponse
+    {
+        $normalizedPhone = null;
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:3', 'max:100'],
+            'email' => [
+                'required',
+                'email:rfc',
+                'max:60',
+                function ($attribute, $value, $fail) {
+                    $parts = explode('@', strtolower(trim((string) $value)));
+                    if (count($parts) !== 2) {
+                        return $fail('Alamat email tidak valid.');
+                    }
+                    [$local, $domain] = $parts;
+
+                    if (strlen($local) < 4 || strlen($local) > 30) {
+                        return $fail('Alamat email tidak valid.');
+                    }
+
+                    $allowedDomains = ['gmail.com', 'yahoo.com', 'yahoo.co.id', 'outlook.com', 'hotmail.com', 'icloud.com', 'live.com'];
+                    $isOfficialTld = preg_match('/\.(ac\.id|sch\.id|go\.id|or\.id|co\.id)$/', $domain);
+                    if (!in_array($domain, $allowedDomains, true) && !$isOfficialTld) {
+                        return $fail('Gunakan penyedia email pribadi atau institusi yang resmi.');
+                    }
+
+                    $lettersOnly = preg_replace('/[^a-z]/', '', $local);
+                    if (strlen($lettersOnly) < 3 || preg_match('/(.)\1{3,}/', $local) || preg_match('/(asdf|qwer|zxcv|hjkl|yuio|123456|abcdef|testing|spam|fake|dummy|asal)/i', $local) || preg_match('/[bcdfghjklmnpqrstvwxyz]{5,}/i', $lettersOnly)) {
+                        return $fail('Alamat email tidak valid atau tidak dapat digunakan.');
+                    }
+
+                    if (self::isEmailAlreadyRegistered((string) $value)) {
+                        return $fail('Email ini sudah terdaftar. Silakan masuk atau gunakan menu Lupa Kata Sandi.');
+                    }
+                },
+            ],
+            'phone' => [
+                'required',
+                'string',
+                'max:25',
+                function ($attribute, $value, $fail) use (&$normalizedPhone) {
+                    $check = self::normalizeAndValidateIndoPhone((string) $value);
+                    if (!$check['valid'] || !$check['normalized']) {
+                        return $fail($check['error'] ?? 'Nomor HP / WhatsApp tidak valid.');
+                    }
+                    $normalizedPhone = $check['normalized'];
+                    if (User::where('phone', $normalizedPhone)->exists()) {
+                        return $fail('Nomor HP / WhatsApp ini sudah terdaftar pada akun lain.');
+                    }
+                },
+            ],
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'regex:/[A-Z]/',
+                'regex:/[a-z]/',
+                'regex:/[0-9]/',
+                'confirmed',
+            ],
+        ], [
+            'name.min' => 'Nama lengkap minimal 3 karakter.',
+            'phone.required' => 'Nomor HP / WhatsApp wajib diisi.',
+            'password.min' => 'Kata sandi minimal 8 karakter.',
+            'password.regex' => 'Kata sandi minimal 8 karakter serta mengandung kombinasi huruf besar, huruf kecil, dan angka.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'normalized_phone' => $normalizedPhone,
+            'email' => strtolower(trim($data['email'])),
+        ]);
+    }
+
     public function register(RegisterRequest $request)
     {
         $data = $request->validated();
         $normalizedPhone = $request->normalizedPhone();
-
         $email = strtolower(trim($data['email']));
+
+        if (self::isEmailAlreadyRegistered($email)) {
+            return back()->withInput()->withErrors([
+                'email' => 'Email ini sudah terdaftar. Silakan masuk atau gunakan menu Lupa Kata Sandi.',
+            ]);
+        }
+
+        if ($normalizedPhone && User::where('phone', $normalizedPhone)->exists()) {
+            return back()->withInput()->withErrors([
+                'phone' => 'Nomor HP / WhatsApp ini sudah terdaftar pada akun lain.',
+            ]);
+        }
+
         $role = 'user';
         if (in_array($email, config('bengkel.owner_emails', []))) {
             $role = 'owner';

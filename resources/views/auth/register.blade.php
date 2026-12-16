@@ -223,7 +223,6 @@
                 return false;
             }
 
-            // Rapi otomatis ke 628... secara diam-diam tanpa notifikasi verifikasi
             inputEl.value = res.normalized;
             inputEl.classList.remove('border-[#DC2626]');
             if (noteEl) noteEl.classList.add('hidden');
@@ -322,7 +321,7 @@
             }, 1000);
         }
 
-        function sendRegisterOtp(isResend = false) {
+        async function sendRegisterOtp(isResend = false) {
             const name = document.getElementById('regName').value.trim();
             const email = document.getElementById('regEmail').value.trim();
             const phoneInput = document.getElementById('regPhone');
@@ -355,15 +354,66 @@
                 return;
             }
 
-            generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
             const btn = document.getElementById('btnSendOtp');
             const resendBtn = document.getElementById('btnResendOtp');
 
             if (!isResend) {
                 btn.disabled = true;
-                btn.innerText = 'Mengirim OTP ke Email...';
+                btn.innerText = 'Memeriksa ketersediaan akun...';
             } else {
                 resendBtn.disabled = true;
+                resendBtn.innerText = 'Memeriksa...';
+            }
+
+            // Cek ke server dulu sebelum mengirim OTP via EmailJS
+            try {
+                const checkRes = await fetch("{{ route('register.check') }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: JSON.stringify({
+                        name: name,
+                        email: email,
+                        phone: phoneCheck.normalized,
+                        password: pass,
+                        password_confirmation: conf
+                    })
+                });
+
+                const checkData = await checkRes.json().catch(() => ({}));
+                if (!checkRes.ok) {
+                    let errMsg = checkData.message || 'Data pendaftaran tidak dapat digunakan.';
+                    if (checkData.errors) {
+                        const firstKey = Object.keys(checkData.errors)[0];
+                        if (firstKey && checkData.errors[firstKey][0]) {
+                            errMsg = checkData.errors[firstKey][0];
+                        }
+                    }
+                    btn.disabled = false;
+                    btn.innerText = 'Buat Akun';
+                    resendBtn.disabled = false;
+                    resendBtn.innerText = 'Kirim ulang kode OTP';
+                    return showStatus(errMsg, true);
+                }
+
+                if (checkData.normalized_phone) {
+                    phoneInput.value = checkData.normalized_phone;
+                }
+            } catch (e) {
+                btn.disabled = false;
+                btn.innerText = 'Buat Akun';
+                resendBtn.disabled = false;
+                resendBtn.innerText = 'Kirim ulang kode OTP';
+                return showStatus('Gagal terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.', true);
+            }
+
+            generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+            if (!isResend) {
+                btn.innerText = 'Mengirim OTP ke Email...';
+            } else {
                 resendBtn.innerText = 'Mengirim ulang...';
             }
 
