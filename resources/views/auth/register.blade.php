@@ -359,7 +359,7 @@
 
             if (!isResend) {
                 btn.disabled = true;
-                btn.innerText = 'Memeriksa ketersediaan akun...';
+                btn.innerText = 'Memproses pendaftaran...';
             } else {
                 resendBtn.disabled = true;
                 resendBtn.innerText = 'Memeriksa...';
