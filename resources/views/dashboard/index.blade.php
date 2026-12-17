@@ -114,7 +114,13 @@
                     </span>
                 </div>
                 <p class="mt-2 text-lg font-bold tracking-tight">{{ $activeVehicle->brand_model }}</p>
-                <p class="mt-1 text-xs text-muted">{{ $activeVehicle->specs_note ?: ($lang === 'id' ? 'Standar Pabrikan' : 'Factory Standard') }}</p>
+                <div class="mt-1 flex items-center justify-between gap-2">
+                    <p class="truncate text-xs text-muted">{{ $activeVehicle->specs_note ?: ($lang === 'id' ? 'Standar Pabrikan' : 'Factory Standard') }}</p>
+                    <button type="button" onclick="document.getElementById('modalEditVehicle').classList.remove('hidden')"
+                        class="shrink-0 rounded-md border border-line-strong bg-sunken px-2.5 py-1 text-[11px] font-medium text-ink transition-colors hover:bg-canvas">
+                        {{ $lang === 'id' ? 'Edit' : 'Edit' }}
+                    </button>
+                </div>
             </div>
 
             <!-- Kolom 2: Odometer Digital & Update KM -->
@@ -429,6 +435,83 @@
         </form>
     </div>
 </div>
+
+<!-- Modal Edit & Hapus Kendaraan -->
+@if($activeVehicle)
+<div id="modalEditVehicle" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-md rounded-xl border border-line bg-paper p-6">
+        <div class="flex items-center justify-between">
+            <h3 class="text-base font-semibold">{{ $lang === 'id' ? 'Edit Data Kendaraan' : 'Edit Vehicle Details' }}</h3>
+            <button type="button" onclick="document.getElementById('modalEditVehicle').classList.add('hidden')" class="text-sm text-muted hover:text-ink">Tutup</button>
+        </div>
+        <form method="POST" action="{{ route('vehicles.update', $activeVehicle) }}" class="mt-4 space-y-3">
+            @csrf
+            @method('PUT')
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium">Jenis Kendaraan</label>
+                    <select name="vehicle_type" class="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm">
+                        <option value="motor" {{ $activeVehicle->vehicle_type === 'motor' ? 'selected' : '' }}>Sepeda Motor</option>
+                        <option value="mobil" {{ $activeVehicle->vehicle_type === 'mobil' ? 'selected' : '' }}>Mobil</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium">Tahun Pembuatan</label>
+                    <input type="number" name="year" value="{{ $activeVehicle->year }}" class="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-medium">Merek & Tipe</label>
+                <input type="text" name="brand_model" value="{{ $activeVehicle->brand_model }}" required class="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium">Nomor Polisi</label>
+                    <input type="text" name="plate_number" value="{{ $activeVehicle->plate_number }}" required class="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium">Odometer Saat Ini (KM)</label>
+                    <input type="number" name="current_odometer" value="{{ $activeVehicle->current_odometer }}" min="0" required class="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium">Jatuh Tempo Pajak STNK</label>
+                    <input type="date" name="stnk_due_date" value="{{ $activeVehicle->stnk_due_date ? \Carbon\Carbon::parse($activeVehicle->stnk_due_date)->format('Y-m-d') : '' }}" class="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium">Ganti Plat 5 Tahunan</label>
+                    <input type="date" name="plate_due_date" value="{{ $activeVehicle->plate_due_date ? \Carbon\Carbon::parse($activeVehicle->plate_due_date)->format('Y-m-d') : '' }}" class="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium">Rata-rata KM/Hari</label>
+                    <input type="number" name="daily_km" value="{{ $activeVehicle->daily_km }}" min="1" required class="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium">Spek Oli / Ban (Opsional)</label>
+                    <input type="text" name="specs_note" value="{{ $activeVehicle->specs_note }}" placeholder="Oli 0.8L / Ban 90/80" class="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm">
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-3">
+                <button type="submit" form="formDeleteVehicle" onclick="return confirm('Hapus kendaraan {{ $activeVehicle->brand_model }} beserta seluruh riwayat servis & BBM-nya?');"
+                    class="rounded-lg border border-danger-line bg-danger-soft px-3.5 py-2 text-sm font-medium text-danger hover:bg-danger hover:text-white">
+                    Hapus
+                </button>
+                <div class="flex gap-2">
+                    <button type="button" onclick="document.getElementById('modalEditVehicle').classList.add('hidden')" class="rounded-lg border border-line-strong px-4 py-2 text-sm">Batal</button>
+                    <button type="submit" class="rounded-lg bg-amber px-4 py-2 text-sm font-medium text-white hover:bg-amber-dark">Simpan Perubahan</button>
+                </div>
+            </div>
+        </form>
+        <form id="formDeleteVehicle" method="POST" action="{{ route('vehicles.destroy', $activeVehicle) }}" class="hidden">
+            @csrf
+            @method('DELETE')
+        </form>
+    </div>
+</div>
+@endif
 
 <!-- Modal Catat Isi BBM -->
 @if($activeVehicle)

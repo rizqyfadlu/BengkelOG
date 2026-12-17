@@ -68,6 +68,8 @@ Route::middleware('auth')->group(function () {
     // Dashboard User (Garasi & Jadwal Servis)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('/vehicles', [DashboardController::class, 'storeVehicle'])->name('vehicles.store');
+    Route::put('/vehicles/{vehicle}', [DashboardController::class, 'updateVehicle'])->name('vehicles.update');
+    Route::delete('/vehicles/{vehicle}', [DashboardController::class, 'destroyVehicle'])->name('vehicles.destroy');
     Route::post('/vehicles/{vehicle}/odometer', [DashboardController::class, 'updateOdometer'])->name('vehicles.odometer');
     Route::post('/vehicles/{vehicle}/fuel', [DashboardController::class, 'storeFuel'])->name('vehicles.fuel');
     Route::delete('/fuel-logs/{fuelLog}', [DashboardController::class, 'destroyFuel'])->name('fuel.destroy');

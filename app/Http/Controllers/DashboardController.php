@@ -194,6 +194,58 @@ class DashboardController extends Controller
             ->with('success', 'Kendaraan & masa berlaku STNK berhasil ditambahkan ke garasi!');
     }
 
+    public function updateVehicle(Request $request, Vehicle $vehicle)
+    {
+        abort_if($vehicle->user_id !== auth()->id(), 403);
+
+        $data = $request->validate([
+            'vehicle_type' => 'required|in:motor,mobil',
+            'brand_model' => 'required|string|max:100',
+            'plate_number' => 'required|string|max:20',
+            'year' => 'nullable|integer',
+            'stnk_due_date' => 'nullable|date',
+            'plate_due_date' => 'nullable|date',
+            'current_odometer' => 'required|integer|min:0',
+            'daily_km' => 'required|integer|min:1',
+            'specs_note' => 'nullable|string|max:255',
+        ]);
+
+        $vehicle->update($data);
+        $this->recalculateReminders($vehicle, $data['current_odometer']);
+
+        $user = auth()->user();
+        $roleLabel = strtoupper($user->role);
+        AuditLog::create([
+            'user_id' => $user->id,
+            'action' => "[{$roleLabel}] Mengubah data kendaraan: {$vehicle->brand_model} ({$vehicle->plate_number})",
+            'target' => 'Garasi Pengguna',
+            'ip_address' => $this->getRealIp($request),
+        ]);
+
+        return redirect()->route('dashboard', ['vehicle_id' => $vehicle->id])
+            ->with('success', 'Data kendaraan berhasil diperbarui!');
+    }
+
+    public function destroyVehicle(Request $request, Vehicle $vehicle)
+    {
+        abort_if($vehicle->user_id !== auth()->id(), 403);
+
+        $user = auth()->user();
+        $roleLabel = strtoupper($user->role);
+        $label = "{$vehicle->brand_model} ({$vehicle->plate_number})";
+        $vehicle->delete();
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'action' => "[{$roleLabel}] Menghapus kendaraan: {$label}",
+            'target' => 'Garasi Pengguna',
+            'ip_address' => $this->getRealIp($request),
+        ]);
+
+        return redirect()->route('dashboard')
+            ->with('success', "Kendaraan {$label} berhasil dihapus dari garasi.");
+    }
+
     public function storeFuel(Request $request, Vehicle $vehicle)
     {
         abort_if($vehicle->user_id !== auth()->id(), 403);
