@@ -60,6 +60,10 @@
         .goog-tooltip:hover {
             display: none !important;
         }
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
         body {
             top: 0px !important;
             position: static !important;
@@ -78,7 +82,7 @@
         .og-eye-btn.peeking .lid { opacity: 0; transform: scaleY(0.2); }
     </style>
 </head>
-<body class="min-h-screen bg-canvas text-ink antialiased">
+<body class="min-h-screen overflow-x-hidden bg-canvas text-ink antialiased">
 @php
     $lang = session('locale', 'id');
     $u = auth()->user();
@@ -89,7 +93,7 @@
 @include('partials.navbar')
 
 <!-- Konten Utama Full Width -->
-<main class="pb-12">
+<main class="overflow-x-hidden pb-12">
     @if(session('success'))
         <div class="mx-auto mt-4 max-w-6xl px-4 md:px-6">
             <div class="rounded-lg border border-ok/30 bg-ok-soft px-4 py-3 text-sm font-medium text-ok">
@@ -100,10 +104,65 @@
     @yield('content')
 </main>
 
+<!-- Modal Konfirmasi Logout -->
+<div id="modalConfirmLogout" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]">
+    <div class="w-full max-w-sm rounded-2xl border border-line bg-paper p-6 shadow-xl">
+        <div class="mx-auto grid size-12 place-items-center rounded-full bg-danger-soft text-danger">
+            <svg class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+        </div>
+        <h3 class="mt-4 text-center text-base font-semibold text-ink">Keluar dari Bengkel OG?</h3>
+        <p class="mt-1.5 text-center text-xs leading-relaxed text-muted">
+            Kamu perlu masuk kembali dengan email dan kata sandi untuk mengakses garasi dan riwayat perawatanmu.
+        </p>
+        <div class="mt-5 grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="closeLogoutModal()"
+                class="rounded-xl border border-line-strong bg-paper px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-canvas">
+                Batal
+            </button>
+            <button type="button" id="btnConfirmLogout" onclick="confirmLogoutSubmit()"
+                class="rounded-xl bg-danger px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-danger-dark">
+                Ya, Keluar
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- Hidden Google Translate Engine -->
 <div id="google_translate_element" class="hidden"></div>
 
 <script>
+    let pendingLogoutForm = null;
+
+    function openLogoutModal(form) {
+        pendingLogoutForm = form;
+        const modal = document.getElementById('modalConfirmLogout');
+        if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeLogoutModal() {
+        pendingLogoutForm = null;
+        const modal = document.getElementById('modalConfirmLogout');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    function confirmLogoutSubmit() {
+        if (!pendingLogoutForm) return;
+        const btn = document.getElementById('btnConfirmLogout');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = 'Keluar...';
+        }
+        pendingLogoutForm.dataset.logoutConfirmed = '1';
+        pendingLogoutForm.submit();
+    }
+
+    // Tutup modal logout jika klik area luar gelap
+    document.getElementById('modalConfirmLogout')?.addEventListener('click', function (e) {
+        if (e.target === this) closeLogoutModal();
+    });
+
     function toggleUserMenu(e) {
         e.stopPropagation();
         document.getElementById('userMenuDropdown').classList.toggle('hidden');
@@ -111,7 +170,7 @@
     document.addEventListener('click', function (e) {
         const menu = document.getElementById('userMenuDropdown');
         const btn = document.getElementById('userMenuBtn');
-        if (menu && !menu.contains(e.target) && !btn.contains(e.target)) {
+        if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
             menu.classList.add('hidden');
         }
     });
@@ -175,13 +234,13 @@
             const wrapper = oldLangLink.parentElement;
             if (wrapper) {
                 wrapper.innerHTML = `
-                    <div class="notranslate relative inline-flex items-center">
+                    <div class="notranslate relative inline-flex shrink-0 items-center">
                         <select id="ogLangSelect" onchange="applyOgLanguage(this.value)" aria-label="Pilih Bahasa"
-                            class="cursor-pointer appearance-none rounded-full border border-line bg-paper py-1 pl-3 pr-7 font-mono text-xs font-semibold text-ink outline-none transition-colors hover:border-amber focus:border-amber">
+                            class="max-w-[78px] sm:max-w-none cursor-pointer appearance-none rounded-full border border-line bg-paper py-1 pl-2.5 pr-6 sm:pl-3 sm:pr-7 font-mono text-[11px] sm:text-xs font-semibold text-ink outline-none transition-colors hover:border-amber focus:border-amber truncate">
                             <option value="id">ID · Indonesia</option>
                             <option value="en">EN · English</option>
                         </select>
-                        <svg class="pointer-events-none absolute right-2.5 size-3 text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <svg class="pointer-events-none absolute right-2 sm:right-2.5 size-3 text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                         </svg>
                     </div>
@@ -191,9 +250,11 @@
             }
         }
 
-        // Lindungi merek Bengkel OG agar tidak diterjemahkan aneh
+        // Lindungi merek Bengkel OG agar tidak diterjemahkan aneh & tidak pecah 2 baris
         document.querySelectorAll('a[href="{{ route('home') }}"] span').forEach(el => {
-            if (el.textContent.includes('Bengkel')) el.classList.add('notranslate');
+            if (el.textContent.includes('Bengkel')) {
+                el.classList.add('notranslate', 'whitespace-nowrap');
+            }
         });
     });
 </script>
@@ -236,7 +297,6 @@
                 }
             }, 300);
 
-            // Sinkronkan batas waktu maksimal (35 detik) untuk top bar & tombol
             loadTimeout = setTimeout(() => {
                 stopTopLoader();
                 if (typeof onTimeoutReset === 'function') onTimeoutReset();
@@ -254,6 +314,14 @@
         document.addEventListener('submit', function (e) {
             const form = e.target;
             if (e.defaultPrevented) return;
+
+            // Tahan submit form logout & tampilkan pop-up konfirmasi dulu
+            const action = (form.getAttribute('action') || '').toLowerCase();
+            if (action.includes('/logout') && form.dataset.logoutConfirmed !== '1') {
+                e.preventDefault();
+                openLogoutModal(form);
+                return;
+            }
 
             const btn = form.querySelector('button[type="submit"], button:not([type])');
             let resetBtnFn = null;

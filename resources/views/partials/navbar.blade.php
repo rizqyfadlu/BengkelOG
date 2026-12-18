@@ -1,22 +1,22 @@
 @php $lang = session('locale', 'id'); @endphp
 
 <header class="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white">
-    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 md:px-6">
+    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-4 md:px-6">
         <!-- Logo -->
-        <a href="{{ route('home') }}" class="flex items-center gap-2.5">
-            <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+        <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <svg width="30" height="30" viewBox="0 0 32 32" fill="none" class="shrink-0">
                 <rect width="32" height="32" rx="7" fill="#18181B" />
                 <path d="M7.5 21a8.5 8.5 0 1 1 17 0" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" />
                 <path d="M16 21l5-6.2" stroke="#D97706" stroke-width="2.4" stroke-linecap="round" />
                 <circle cx="16" cy="21" r="1.8" fill="#D97706" />
             </svg>
-            <span class="text-base font-bold tracking-tight text-[#18181B]">Bengkel <span class="text-[#D97706]">OG</span></span>
+            <span class="notranslate whitespace-nowrap text-base font-bold tracking-tight text-[#18181B]">Bengkel <span class="text-[#D97706]">OG</span></span>
         </a>
 
         <!-- Kanan: Bahasa + Lonceng Notifikasi + Menu Akun -->
-        <div class="flex items-center gap-3">
+        <div class="flex shrink-0 items-center gap-2 sm:gap-3">
             <!-- Saklar Bahasa ID / EN -->
-            <div class="flex items-center rounded-full border border-[#E5E7EB] bg-[#F5F5F4] p-0.5 text-xs font-semibold">
+            <div class="flex shrink-0 items-center rounded-full border border-[#E5E7EB] bg-[#F5F5F4] p-0.5 text-xs font-semibold">
                 <a href="{{ route('lang.switch', 'id') }}"
                    class="rounded-full px-2.5 py-1 transition-colors {{ $lang === 'id' ? 'bg-white text-[#18181B] shadow-sm' : 'text-[#71717A] hover:text-[#18181B]' }}">ID</a>
                 <a href="{{ route('lang.switch', 'en') }}"
@@ -77,7 +77,7 @@
                 @endphp
 
                 <!-- Lonceng Notifikasi Oli & Servis -->
-                <div class="relative" id="globalNotifMenu">
+                <div class="relative shrink-0" id="globalNotifMenu">
                     <button type="button" onclick="document.getElementById('globalNotifDropdown').classList.toggle('hidden')"
                         class="relative flex size-9 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-[#3F3F46] transition-colors hover:bg-[#FAFAF9] hover:text-[#18181B]"
                         title="{{ $lang === 'id' ? 'Notifikasi Ganti Oli & Servis' : 'Oil & Service Notifications' }}">
@@ -92,7 +92,7 @@
                     </button>
 
                     <!-- Dropdown Daftar Pengingat Servis -->
-                    <div id="globalNotifDropdown" class="absolute right-0 z-50 mt-2 hidden w-80 rounded-xl border border-[#E5E7EB] bg-white p-1.5 shadow-lg">
+                    <div id="globalNotifDropdown" class="absolute right-0 z-50 mt-2 hidden w-[min(20rem,calc(100vw-2rem))] rounded-xl border border-[#E5E7EB] bg-white p-1.5 shadow-lg">
                         <div class="flex items-center justify-between border-b border-[#F4F4F5] px-3 py-2">
                             <span class="text-xs font-bold text-[#18181B]">
                                 {{ $lang === 'id' ? 'Pengingat Ganti Oli & Servis' : 'Oil & Service Alerts' }}
@@ -129,24 +129,24 @@
                 </div>
 
                 <!-- Dropdown Akun -->
-                <div class="relative" id="globalAccountMenu">
+                <div class="relative shrink-0" id="globalAccountMenu">
                     <button type="button" onclick="document.getElementById('globalDropdown').classList.toggle('hidden')"
-                        class="flex items-center gap-2.5 rounded-xl border border-[#E5E7EB] bg-white py-1.5 pl-2 pr-3 text-sm font-medium text-[#18181B] transition-colors hover:bg-[#FAFAF9]">
-                        <span class="flex size-7 items-center justify-center rounded-full bg-[#18181B] text-xs font-bold uppercase text-white">
+                        class="flex items-center gap-1.5 sm:gap-2.5 rounded-xl border border-[#E5E7EB] bg-white py-1.5 pl-1.5 pr-2 sm:pl-2 sm:pr-3 text-sm font-medium text-[#18181B] transition-colors hover:bg-[#FAFAF9]">
+                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-xs font-bold uppercase text-white">
                             {{ substr(Auth::user()->name, 0, 1) }}
                         </span>
-                        <span class="max-w-[110px] truncate">{{ Auth::user()->name }}</span>
+                        <span class="hidden max-w-[110px] truncate sm:inline">{{ Auth::user()->name }}</span>
                         @if(Auth::user()->role !== 'user')
-                            <span class="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-['JetBrains_Mono'] text-[10px] font-bold uppercase text-[#B45309]">
+                            <span class="hidden rounded bg-[#FEF3C7] px-1.5 py-0.5 font-['JetBrains_Mono'] text-[10px] font-bold uppercase text-[#B45309] sm:inline-flex">
                                 {{ Auth::user()->role }}
                             </span>
                         @endif
-                        <svg class="size-4 text-[#71717A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <svg class="size-4 shrink-0 text-[#71717A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                         </svg>
                     </button>
 
-                    <div id="globalDropdown" class="absolute right-0 z-50 mt-2 hidden w-64 rounded-xl border border-[#E5E7EB] bg-white p-1.5 shadow-lg">
+                    <div id="globalDropdown" class="absolute right-0 z-50 mt-2 hidden w-[min(16rem,calc(100vw-2rem))] rounded-xl border border-[#E5E7EB] bg-white p-1.5 shadow-lg">
                         <div class="flex items-center gap-3 border-b border-[#F4F4F5] px-3 py-2.5">
                             <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-xs font-bold uppercase text-white">
                                 {{ substr(Auth::user()->name, 0, 1) }}
@@ -155,7 +155,7 @@
                                 <div class="flex items-center gap-1.5">
                                     <p class="truncate text-sm font-semibold text-[#18181B]">{{ Auth::user()->name }}</p>
                                     @if(Auth::user()->role !== 'user')
-                                        <span class="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-['JetBrains_Mono'] text-[10px] font-bold uppercase text-[#B45309]">
+                                        <span class="shrink-0 rounded bg-[#FEF3C7] px-1.5 py-0.5 font-['JetBrains_Mono'] text-[10px] font-bold uppercase text-[#B45309]">
                                             {{ Auth::user()->role }}
                                         </span>
                                     @endif
@@ -202,10 +202,10 @@
                     </div>
                 </div>
             @else
-                <a href="{{ route('login') }}" class="px-3 py-2 text-sm font-medium text-[#18181B] hover:text-[#D97706]">
+                <a href="{{ route('login') }}" class="whitespace-nowrap px-2 py-2 text-sm font-medium text-[#18181B] hover:text-[#D97706] sm:px-3">
                     {{ $lang === 'id' ? 'Masuk' : 'Sign In' }}
                 </a>
-                <a href="{{ route('register') }}" class="rounded-xl bg-[#18181B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3F3F46]">
+                <a href="{{ route('register') }}" class="whitespace-nowrap rounded-xl bg-[#18181B] px-3 py-2 text-sm font-semibold text-white hover:bg-[#3F3F46] sm:px-4">
                     {{ $lang === 'id' ? 'Daftar' : 'Register' }}
                 </a>
             @endauth
@@ -218,13 +218,13 @@
     @if(!empty($serviceAlerts) && $hasOverdue)
         <div id="urgentOilBanner" class="border-b border-[#FECACA] bg-[#FEF2F2]">
             <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
-                <div class="flex items-center gap-3">
+                <div class="flex min-w-0 items-center gap-3">
                     <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#DC2626] text-white">
                         <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                         </svg>
                     </span>
-                    <div class="text-xs">
+                    <div class="min-w-0 text-xs">
                         <p class="font-bold text-[#991B1B]">
                             {{ $lang === 'id' ? 'PERINGATAN SERVIS & GANTI OLI JATUH TEMPO!' : 'URGENT: OIL CHANGE / SERVICE OVERDUE!' }}
                         </p>
@@ -237,7 +237,7 @@
                     </div>
                 </div>
                 <a href="{{ route('dashboard', ['vehicle_id' => $serviceAlerts[0]['vehicle_id']]) }}"
-                   class="rounded-lg bg-[#DC2626] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#B91C1C]">
+                   class="shrink-0 rounded-lg bg-[#DC2626] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#B91C1C]">
                     {{ $lang === 'id' ? 'Cek & Catat Servis' : 'Review & Log Service' }}
                 </a>
             </div>
