@@ -124,6 +124,12 @@
                         Kirim ulang kode OTP
                     </button>
                 </div>
+                <p class="mt-2.5 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+                    <svg class="mt-0.5 size-3.5 shrink-0 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>Jika kode tersebut tidak muncul dalam beberapa menit, periksa folder <strong>spam</strong> Anda.</span>
+                </p>
             </div>
 
             <button type="button" id="btnSendOtp" onclick="sendRegisterOtp(false)"
@@ -510,11 +516,7 @@
                 purpose: 'Pendaftaran Akun Baru Bengkel OG'
             }).then(() => {
                 recordEmailAttempt();
-                const sisaKirim = Math.max(0, MAX_EMAIL_ATTEMPTS - getActiveAttempts().length);
-                const infoSisa = sisaKirim > 0
-                    ? ` (Sisa percobaan kirim kode: ${sisaKirim}x dalam 2 jam)`
-                    : ' (Batas 3x kirim tercapai; percobaan berikutnya baru tersedia 2 jam lagi)';
-                showStatus((isResend ? 'Kode OTP baru telah dikirim ulang ke ' : 'Kode OTP 6 digit telah dikirim ke ') + email + '. Cek Inbox / Spam.' + infoSisa);
+                showStatus((isResend ? 'Kode OTP baru telah dikirim ulang ke ' : 'Kode OTP 6 digit telah dikirim ke ') + email + '. Jika kode tersebut tidak muncul dalam beberapa menit, periksa folder spam Anda.');
                 document.getElementById('otpSection').classList.remove('hidden');
                 btn.classList.add('hidden');
                 document.getElementById('btnVerifySubmit').classList.remove('hidden');

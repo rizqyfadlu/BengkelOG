@@ -76,6 +76,13 @@
             <button type="button" id="btnForgotResend" onclick="sendForgotLink(true)" class="hidden mt-2 text-xs font-semibold text-[#D97706] hover:underline">
                 Kirim ulang tautan email
             </button>
+
+            <p class="mt-4 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-left text-[11px] leading-relaxed text-amber-800">
+                <svg class="mt-0.5 size-3.5 shrink-0 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Jika kode tersebut tidak muncul dalam beberapa menit, periksa folder <strong>spam</strong> Anda.</span>
+            </p>
         </div>
     </div>
 
