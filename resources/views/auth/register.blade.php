@@ -446,7 +446,7 @@
 
             if (!isResend) {
                 btn.disabled = true;
-                btn.innerText = 'Memeriksa ketersediaan akun...';
+                btn.innerText = 'Memeriksa akun...';
             } else {
                 resendBtn.disabled = true;
                 resendBtn.innerText = 'Memeriksa...';

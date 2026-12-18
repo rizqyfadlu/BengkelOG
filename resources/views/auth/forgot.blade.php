@@ -41,7 +41,7 @@
 
                 <button type="submit" id="btnSendLink"
                     class="w-full rounded-xl bg-[#D97706] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#B45309]">
-                    Verifikasi dengan link email
+                    Verifikasi
                 </button>
             </form>
 
@@ -166,7 +166,7 @@
                 if (btn) {
                     btn.disabled = false;
                     btn.classList.remove('opacity-50', 'cursor-not-allowed');
-                    btn.innerText = 'Verifikasi dengan link email';
+                    btn.innerText = 'Verifikasi';
                 }
                 if (resendBtn) {
                     resendBtn.disabled = false;
